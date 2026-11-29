@@ -1,0 +1,280 @@
+/**
+ * The MCP against a pretend Moodix (its routes as server.mjs answers them, no model and no GPU): what the
+ * server is asked, and what Claude is told.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { connect } from '../scripts/client.mjs';
+
+const CONVERSATION_OF_TAKES = '7d0e0e8b-176f-4627-be2d-3b53420160de';
+const VIDEO_RUN = '45854d18-70d1-4281-8bd2-a7dcb9b68a57';
+
+function pretendMoodix() {
+  const seen = [];
+  let tokens = ['first-token', 'second-token'],
+    token = tokens[0],
+    jobPolls = 0,
+    job = null,
+    busy = false;
+  const history = [];
+  const workflows = {
+    create_image: [
+      { id: 'krea', name: 'Krea 2', family: 'krea2', direct: true, styled: true, roles: { source: { count: 1 } }, settings: [{ key: 'steps', fixed: true, default: 8 }, { key: 'denoise', fixed: false, default: 0.6 }] },
+      { id: 'qwen', name: 'Qwen-Image-Edit', family: 'qwen_image_edit', direct: false, roles: { source: { count: 1, required: true } }, settings: [] },
+    ],
+    create_video: [
+      { id: 'pih3', name: 'pi H3', family: 'pi_h3', direct: false, camera: true, roles: { start_image: { count: 1 } }, settings: [{ key: 'audio', fixed: true, default: true }], lengths: { seconds: [5.17], standard: 5.17 }, size: { width: 768, height: 448 }, final: { width: 1344, height: 768 } },
+    ],
+  };
+  const takes = [
+    {
+      id: VIDEO_RUN,
+      conversationId: CONVERSATION_OF_TAKES,
+      mediaType: 'video',
+      workflowName: 'pi H3',
+      prompt: 'Kevin presses the red button.',
+      parameters: { width: 768, height: 1344, frames: 124, fps: 24, seed: 1 },
+      createdAt: '2026-11-29T00:14:00.000Z',
+      outputs: [{ take: 49, source: { filename: 'clip.mp4', subfolder: 'video', type: 'output' } }],
+    },
+  ];
+  const server = http.createServer(async (req, res) => {
+    const parts = [];
+    for await (const chunk of req) parts.push(chunk);
+    const raw = Buffer.concat(parts),
+      url = new URL(req.url, 'http://x'),
+      path = url.pathname;
+    let body = null;
+    if (String(req.headers['content-type']).includes('json') && raw.length) body = JSON.parse(raw);
+    const send = (status, data) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(data));
+    };
+    seen.push({ method: req.method, path, body, tab: req.headers['x-moodix-tab'], origin: req.headers.origin, host: req.headers.host });
+    if (path === '/api/bootstrap') return send(200, { application: 'atelier-local', token, version: '0.6.999', status: { state: 'ready', remote: { name: 'ChatGPT', model: 'gpt' } } });
+    if (req.headers.authorization !== `Bearer ${token}`) return send(401, { error: 'Accès refusé. Rechargez la page.' });
+    if (path === '/api/projects') return send(200, { projects: [{ id: 'inbox', name: 'Conversations' }, { id: 'p-anim', name: 'ANIMATION' }] });
+    if (path === '/api/history' && req.method === 'GET') return send(200, { conversations: history });
+    if (path === '/api/history/save') {
+      history.push({ id: body.id, projectId: body.projectId ?? 'inbox', title: body.messages[0].content.slice(0, 20) });
+      return send(200, { conversation: history.at(-1) });
+    }
+    if (path === '/api/history/rename') {
+      history.find(item => item.id === body.id).title = body.title;
+      return send(200, {});
+    }
+    if (path === '/api/studio') return send(200, { enabled: true, tools: workflows, styles: ['ldrToonStylized3DCartoon_v1.safetensors'], presets: {} });
+    if (path.startsWith('/api/project-gallery/')) return send(200, { runs: takes, nextTake: 50 });
+    if (path === '/api/resources') return send(200, { resources: [{ id: 'res-3', project: 'p-anim', reference: 3, label: '#ref3', mime: 'image/png', name: 'kevin.png' }] });
+    if (path === '/api/studio/release') return send(200, { released: false });
+    if (path === '/api/tools/action') {
+      if (busy) return send(409, { error: 'Une opération GPU est déjà en cours.' });
+      const video = body.name === 'create_video';
+      return send(200, {
+        requestId: '11111111-1111-4111-8111-111111111111',
+        approvalToken: 'approval',
+        workflowName: video ? 'pi H3' : 'Krea 2',
+        ...(video ? { mediaType: 'video' } : {}),
+        notes: video ? ['Durée : 5 s → 5,17 s, la plus proche que pi H3 permet.'] : [],
+        plan: { parameters: video ? { width: 768, height: 1344, frames: 124, fps: 24, stage: 'final' } : { width: body.arguments.width, height: body.arguments.height } },
+      });
+    }
+    if (path === '/api/tools/revise') return send(200, { requestId: body.requestId, approvalToken: 'approval-2', workflowName: 'pi H3', mediaType: 'video', plan: { parameters: {} } });
+    if (path === '/api/tools/execute') {
+      jobPolls = 0;
+      job = { id: 'job-1', video: seen.some(item => item.path === '/api/tools/action' && item.body?.name === 'create_video') };
+      return send(202, { id: 'job-1', state: 'checking' });
+    }
+    if (path === '/api/tools/job') {
+      if (!job) return send(200, null);
+      jobPolls++;
+      if (jobPolls < 2) return send(200, { id: job.id, state: 'generating', progress: 'Génération · 1/4', fraction: 0.4 });
+      return send(200, {
+        id: job.id,
+        state: 'done',
+        elapsed: { ms: 51_000 },
+        record: {
+          id: 'run-new',
+          conversationId: history[0]?.id,
+          mediaType: job.video ? 'video' : 'image',
+          workflowName: job.video ? 'pi H3' : 'Krea 2',
+          prompt: 'made',
+          parameters: { width: 768, height: 1344, seed: 42, ...(job.video ? { frames: 124, fps: 24 } : {}) },
+          outputs: [{ take: 50, source: { filename: job.video ? 'new.mp4' : 'new.png', subfolder: job.video ? 'video' : 'image' } }],
+        },
+      });
+    }
+    if (path === '/api/tools/cancel') return send(200, {});
+    if (path === '/api/tools/leave') return send(200, {});
+    send(404, { error: 'Route introuvable.' });
+  });
+  return {
+    seen,
+    rotateToken: () => (token = tokens[1]),
+    setBusy: value => (busy = value),
+    history,
+    listen: () => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port))),
+    close: () => new Promise(resolve => server.close(resolve)),
+  };
+}
+
+let moodix, client, folder, port;
+before(async () => {
+  moodix = pretendMoodix();
+  port = await moodix.listen();
+  folder = await mkdtemp(join(tmpdir(), 'moodix-mcp-test-'));
+  client = await connect({
+    env: {
+      MOODIX_URL: `http://127.0.0.1:${port}`,
+      MOODIX_DIR: join(folder, 'Moodix'),
+      MOODIX_MCP_STATE: join(folder, 'state.json'),
+      MOODIX_PROJECT: 'ANIMATION',
+    },
+  });
+});
+after(async () => {
+  await client.close();
+  await moodix.close();
+  await rm(folder, { recursive: true, force: true });
+});
+
+test('la poignée de main MCP et la liste des outils', async () => {
+  assert.equal(client.init.serverInfo.name, 'moodix');
+  assert.match(client.init.instructions, /PRISE 12@last/);
+  const { tools } = (await client.request('tools/list')).result;
+  assert.equal(tools.length, 18);
+  for (const tool of tools) {
+    assert.equal(tool.inputSchema.type, 'object', tool.name);
+    assert.ok(tool.description.length > 40, tool.name);
+  }
+  assert.ok((await client.request('ping')).result);
+  assert.equal((await client.request('nope/nope', {})).error.code, -32601);
+});
+
+test('moodix_status dit la version et le modèle de chat', async () => {
+  const text = client.text(await client.call('moodix_status'));
+  assert.match(text, /Moodix 0\.6\.999/);
+  assert.match(text, /ChatGPT/);
+  // Never an Origin: Moodix refuses any page but its own.
+  assert.ok(moodix.seen.every(item => !item.origin));
+  assert.ok(moodix.seen.every(item => item.host === `127.0.0.1:${port}`));
+});
+
+test('une image : conversation « Claude (MCP) » créée dans le projet, taille du format, LoRA, résultat', async () => {
+  const result = await client.call('moodix_create_image', {
+    prompt: 'A red button.',
+    format: '16:9',
+    loras: [{ name: 'ldrtoon', strength: 0.8 }],
+    settings: { steps: 12, denoise: 0.65 },
+    look: false,
+  });
+  const text = client.text(result);
+  assert.ok(!result.isError, text);
+  assert.equal(moodix.history.length, 1);
+  assert.equal(moodix.history[0].projectId, 'p-anim');
+  assert.equal(moodix.history[0].title, 'Claude (MCP)');
+  const action = moodix.seen.find(item => item.path === '/api/tools/action');
+  assert.equal(action.body.studio, true);
+  assert.equal(action.body.project, 'p-anim');
+  assert.equal(action.body.conversationId, moodix.history[0].id);
+  assert.equal(action.body.arguments.width, 1344);
+  assert.equal(action.body.arguments.height, 768);
+  assert.equal(action.body.arguments.denoise, 0.65);
+  assert.deepEqual(action.body.styles, [{ name: 'ldrToonStylized3DCartoon_v1.safetensors', strength: 0.8 }]);
+  const revise = moodix.seen.find(item => item.path === '/api/tools/revise');
+  assert.deepEqual(revise.body.edits, { steps: 12 });
+  const execute = moodix.seen.find(item => item.path === '/api/tools/execute');
+  assert.equal(execute.body.permission, 'once');
+  assert.ok(execute.tab.startsWith('moodix-mcp-'));
+  assert.match(text, /PRISE 50/);
+  assert.match(text, /Moodix[\\/]output[\\/]image[\\/]new\.png/);
+  const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8'));
+  assert.equal(state.conversations['p-anim'], moodix.history[0].id);
+});
+
+test('une vidéo qui part de la dernière image d’une prise, avec un jeton changé entre-temps', async () => {
+  moodix.rotateToken();
+  moodix.seen.length = 0;
+  const result = await client.call('moodix_create_video', {
+    prompt: 'Kevin panics.',
+    model: 'pi h3',
+    start_image: 'PRISE 49@last',
+    duration: 5,
+    format: 'portrait',
+    camera: 'dolly_in',
+    camera_speed: 'slow',
+    width: 448,
+    height: 768,
+  });
+  const text = client.text(result);
+  assert.ok(!result.isError, text);
+  const action = moodix.seen.find(item => item.path === '/api/tools/action' && item.body);
+  assert.deepEqual(action.body.arguments.start_image, { output: VIDEO_RUN, conversation: CONVERSATION_OF_TAKES, frame: 'last' });
+  assert.equal(action.body.arguments.workflow, 'pih3');
+  assert.equal(action.body.arguments.format, '9:16');
+  assert.equal(action.body.arguments.stage, 'final');
+  assert.equal(action.body.arguments.camera, 'dolly_in');
+  assert.equal(action.body.arguments.camera_speed, 'slow');
+  assert.ok(action.body.arguments.intention);
+  // A size other than the plan's is an edit of the proposal; a video runs only with the token revise gave back.
+  assert.deepEqual(moodix.seen.find(item => item.path === '/api/tools/revise').body.edits, { width: 448, height: 768 });
+  const execute = moodix.seen.find(item => item.path === '/api/tools/execute');
+  assert.equal(execute.body.approvalToken, 'approval-2');
+  assert.match(text, /Vidéo créée en 51 s/);
+  assert.match(text, /5,17 s/);
+  // Its own conversation is not created again.
+  assert.equal(moodix.history.length, 1);
+});
+
+test('une référence du projet et un aperçu sans rien lancer', async () => {
+  moodix.seen.length = 0;
+  const result = await client.call('moodix_create_image', { prompt: 'Kevin in a hat.', model: 'qwen', source: '#ref3', dry_run: true });
+  const text = client.text(result);
+  assert.ok(!result.isError, text);
+  assert.match(text, /rien n’a été lancé/);
+  const action = moodix.seen.find(item => item.path === '/api/tools/action' && !item.body.estimate);
+  assert.deepEqual(action.body.arguments.source, { resource: 'res-3' });
+  assert.equal(action.body.arguments.workflow, 'qwen');
+  assert.ok(moodix.seen.some(item => item.path === '/api/tools/cancel'));
+  assert.ok(!moodix.seen.some(item => item.path === '/api/tools/execute'));
+});
+
+test('Moodix occupé : une erreur lisible, rien de lancé', async () => {
+  moodix.setBusy(true);
+  const result = await client.call('moodix_create_image', { prompt: 'x', look: false });
+  moodix.setBusy(false);
+  assert.equal(result.isError, true);
+  assert.match(client.text(result), /déjà en cours/);
+});
+
+test('une source inconnue et un projet inconnu sont dits clairement', async () => {
+  let result = await client.call('moodix_create_video', { prompt: 'x', start_image: 'PRISE 999' });
+  assert.equal(result.isError, true);
+  assert.match(client.text(result), /PRISE 999 n’existe pas/);
+  result = await client.call('moodix_library', { project: 'Inconnu' });
+  assert.equal(result.isError, true);
+  assert.match(client.text(result), /ANIMATION/);
+});
+
+test('la bibliothèque donne les prises et le chemin de leur fichier', async () => {
+  const text = client.text(await client.call('moodix_library', {}));
+  assert.match(text, /PRISE 49 · vidéo · pi H3 · 768×1344 · 5,17 s/);
+  assert.match(text, /output[\\/]video[\\/]clip\.mp4/);
+});
+
+test('Moodix éteint : le MCP le dit et propose moodix_launch', async () => {
+  const off = await connect({ env: { MOODIX_URL: 'http://127.0.0.1:9', MOODIX_DIR: folder, MOODIX_MCP_STATE: join(folder, 'other.json') } });
+  try {
+    const status = client.text(await off.call('moodix_status'));
+    assert.match(status, /pas lancé/);
+    const result = await off.call('moodix_create_image', { prompt: 'x' });
+    assert.equal(result.isError, true);
+    assert.match(client.text(result), /moodix_launch/);
+  } finally {
+    await off.close();
+  }
+});

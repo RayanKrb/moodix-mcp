@@ -1,0 +1,4 @@
+# What the MCP keeps of this computer (its conversation in each project)
+state.json
+*.log
+node_modules/

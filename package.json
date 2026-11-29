@@ -1,0 +1,18 @@
+{
+  "name": "moodix-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serveur MCP pour piloter Moodix (images, vidéos, sons en local) depuis Claude. Aucune dépendance npm.",
+  "type": "module",
+  "bin": {
+    "moodix-mcp": "server.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}

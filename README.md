@@ -1,0 +1,171 @@
+# Moodix MCP
+
+Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, agrandir, interpoler, regarder le résultat, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
+
+- **Aucune dépendance npm** : Node.js 22+ suffit (celui de Moodix).
+- **Tout reste sur ton PC** : le MCP parle à Moodix sur `127.0.0.1:8787`, rien d'autre.
+- **À part de Moodix** : il vit dans son propre dossier et son propre dépôt Git. Les mises à jour de Moodix ne peuvent pas l'écraser (voir plus bas pourquoi).
+
+---
+
+## 1. Pourquoi un dossier à part (et pourquoi il ne sera jamais écrasé)
+
+Quand Moodix se met à jour (bouton de mise à jour ou `Mettre-a-jour-Windows.cmd`), il **remplace en bloc** ses propres sources : `server.mjs`, `package.json`, `lib/`, `public/`, `scripts/`, `docs/`, `tests/`, `runner/` et quelques fichiers à la racine. Un MCP rangé dans `lib/` ou `scripts/` de Moodix serait effacé à la mise à jour suivante.
+
+Ce MCP est donc **à côté** de Moodix, jamais dedans :
+
+```
+Desktop\MOODIX\
+├── Local-AI-Chat-Vision-GGUF-WebUI\   ← Moodix (l'app de ton pote, mise à jour par son updater)
+└── moodix-mcp\                        ← ce MCP (ton dépôt à toi)
+```
+
+Et il **n'importe aucun fichier de Moodix** : il passe uniquement par l'API HTTP que la page de Moodix utilise elle-même (`/api/studio`, `/api/tools/action`, `/api/tools/execute`, `/api/tools/job`…). Une mise à jour de Moodix ne casse donc le MCP que si cette API change ; dans ce cas `npm run smoke` le dit tout de suite (section 7).
+
+## 2. Installation
+
+Prérequis : **Node.js 22 ou plus** (`node --version`) et Moodix installé.
+
+```powershell
+cd $HOME\Desktop\MOODIX
+git clone https://github.com/RayanKrb/moodix-mcp.git
+cd moodix-mcp
+npm test
+```
+
+`npm test` vérifie le MCP contre un faux Moodix (sans carte graphique, en 3 secondes). Rien à installer d'autre.
+
+Le MCP trouve Moodix tout seul s'il est dans un dossier voisin. Sinon, indique son dossier avec `MOODIX_DIR` (section 3).
+
+## 3. Le brancher dans Claude
+
+### Claude Code (l'onglet Code de l'app Claude, ou `claude` dans un terminal)
+
+Une seule commande, valable dans tous tes dossiers (`--scope user`) :
+
+```powershell
+claude mcp add --scope user moodix -e MOODIX_PROJECT=ANIMATION -- node "$HOME\Desktop\MOODIX\moodix-mcp\server.mjs"
+```
+
+Puis ouvre une **nouvelle** session. Vérifie avec `claude mcp list` : `moodix … ✓ Connected`.
+
+Pour le retirer : `claude mcp remove --scope user moodix`.
+
+### Claude Desktop (l'onglet Chat)
+
+Dans `%APPDATA%\Claude\claude_desktop_config.json` (menu Paramètres › Développeur › Modifier la config) :
+
+```json
+{
+  "mcpServers": {
+    "moodix": {
+      "command": "node",
+      "args": ["C:\\Users\\<ton-nom>\\Desktop\\MOODIX\\moodix-mcp\\server.mjs"],
+      "env": { "MOODIX_PROJECT": "ANIMATION" }
+    }
+  }
+}
+```
+
+Redémarre Claude Desktop.
+
+### Variables (facultatives)
+
+| Variable | Rôle | Par défaut |
+| --- | --- | --- |
+| `MOODIX_PROJECT` | Projet Moodix où vont les créations quand tu n'en nommes pas | `inbox` (« Conversations ») |
+| `MOODIX_DIR` | Dossier de Moodix (pour les chemins des fichiers, l'aperçu et `moodix_launch`) | dossier voisin trouvé tout seul |
+| `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
+| `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
+
+## 4. Ce que Claude peut faire (18 outils)
+
+| Outil | Ce qu'il fait |
+| --- | --- |
+| `moodix_status` | Moodix tourne ? version, modèle de chat, génération en cours, mémoire de la carte, modèles prêts |
+| `moodix_launch` | Lance Moodix (sa fenêtre habituelle) et attend qu'il réponde |
+| `moodix_models` | Modèles par action : ce qu'ils font, entrées, tailles, durées, réglages ; LoRA ; mouvements de caméra |
+| `moodix_projects` | Liste les projets, en crée un |
+| `moodix_library` | Les prises d'un projet (PRISE n, modèle, taille, durée, prompt, **chemin du fichier**) ; le détail d'une prise |
+| `moodix_references` | Les références `#refN` d'un projet ; importe des fichiers du PC |
+| `moodix_create_image` | Krea 2 (photo, illustration, 3D, LoRA), Qwen-Image-Edit (retouche avec des mots), MOSS Image (affiches) |
+| `moodix_create_video` | pi H3, LTX 2.5, MiniMax H3 Omni, Wan 2.2 : texte, image de début/fin, références de personnages, format, durée, brouillon/final, caméra, son, LoRA |
+| `moodix_extend_video` | Prolonge une vidéo (LTX 2.5, MiniMax H3) |
+| `moodix_create_audio` | Musique avec paroles ou instrumentale (ACE-Step 1.5 XL), bruitages (MOSS-SoundEffect) |
+| `moodix_upscale` | Agrandir et affiner : SeedVR2, Real-ESRGAN image ×4, Real-ESRGAN vidéo ×2 |
+| `moodix_interpolate` | RIFE : plus fluide ou ralenti |
+| `moodix_refilm` | Changer la caméra d'une vidéo (LTX 2.5 + MoGe-2) |
+| `moodix_replace_character` | Remplacer une personne d'une vidéo par un personnage (Wan 2.1 SCAIL-2, s'il est installé) |
+| `moodix_look` | **Claude regarde** : l'image, ou une planche de 4 à 16 images d'une vidéo |
+| `moodix_job` | La génération en cours (lancée par Claude, par toi dans le Studio ou par le chat) ; attendre sa fin |
+| `moodix_cancel` | Arrêter la génération en cours |
+| `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter |
+
+Chaque création faite par Claude arrive dans la conversation **« Claude (MCP) »** du projet, avec un numéro de **PRISE** comme les tiennes : tu la retrouves dans le Studio, la Pellicule et le Montage de Moodix, et tu peux la reprendre à la main.
+
+Chaque appel d'outil passe par la demande d'autorisation de Claude Code : tu vois ce qui va être lancé avant que ça parte. Pour ne plus être interrogé sur les outils qui ne font que lire, ajoute-les à tes permissions (`mcp__moodix__moodix_status`, `mcp__moodix__moodix_library`, `mcp__moodix__moodix_look`…).
+
+## 5. Comment lui parler
+
+Des exemples de demandes, telles quelles :
+
+- « Regarde où en est Moodix et quels modèles vidéo sont prêts. »
+- « Dans le projet ANIMATION, montre-moi les 5 dernières prises et regarde la PRISE 49. »
+- « Fais une image de Kevin de face, style ldr_toon, en 9:16, avec le LoRA ldrToonStylized3DCartoon à 1.0. »
+- « Fais le plan suivant à partir de la dernière image de la PRISE 49 : Gilbert bébé appuie sur le bouton, 5 secondes, pi H3, en 9:16. Montre-moi la planche quand c'est fini. »
+- « Fais-moi d'abord un aperçu (dry run) avec le temps estimé, sans rien lancer. »
+- « Une musique de 30 s, chiptune joyeuse 140 BPM, instrumentale. »
+- « Monte les prises 45 à 49 avec la musique PRISE 50 dessous, appelle la bobine "LE BOUTON — Épisode 1" et exporte le film. »
+
+### Nommer une image ou une vidéo (les « sources »)
+
+| Tu écris | Ça veut dire |
+| --- | --- |
+| `PRISE 12` | la prise 12 du projet |
+| `PRISE 12@last` (ou `PRISE 12 fin`) | **sa dernière image** : pour que le plan suivant commence exactement où il finit |
+| `PRISE 12@first` | sa première image |
+| `#ref3` | la référence #ref3 du projet |
+| `C:\…\kevin.png` | un fichier du PC (importé comme référence) |
+
+## 6. Faire une série d'animation (méthode)
+
+1. **La bible des personnages** : une description fixe de chacun (forme, couleurs, vêtements, accessoires), répétée **mot pour mot** dans chaque prompt. C'est ce qui garde Kevin identique d'un plan à l'autre.
+2. **Les feuilles de personnage** : une image de chacun (Krea 2 + LoRA de style), importée ou gardée comme prise ; elle sert de référence (`references`) à MiniMax H3 Omni (jusqu'à 3) ou LTX 2.5 (jusqu'à 2).
+3. **Plan par plan** : le premier plan depuis une image de décor, les suivants avec `start_image: "PRISE n@last"`. pi H3 est le plus rapide (≈ 50 s en brouillon, ≈ 3 min en final 768×1344 sur la 4070).
+4. **Brouillon puis final** : `quality: "draft"` pour tester l'action, puis le même prompt en `final`.
+5. **Vérifier** : `moodix_look` sur chaque plan ; Claude corrige le prompt et relance si besoin.
+6. **Son** : la musique et les bruitages avec `moodix_create_audio`.
+7. **Montage** : `moodix_montage` assemble tout dans la Bobine et exporte le film ; tu peux ensuite retoucher la bobine à la main dans Moodix.
+
+## 7. Après une mise à jour de Moodix
+
+Lance Moodix, puis :
+
+```powershell
+cd $HOME\Desktop\MOODIX\moodix-mcp
+npm run smoke
+```
+
+Ce test lit tout sans rien générer (état, modèles, projets, prises, planche de la dernière prise). S'il finit par `OK`, le MCP marche avec la nouvelle version. Options : `node scripts/smoke.mjs --image` (une petite image, ~30 s de carte), `--video` (un brouillon pi H3, ~1 min), `--project=ANIMATION`. Il ne lance jamais rien si Moodix génère déjà.
+
+## 8. Dépannage
+
+- **« Moodix n'est pas lancé »** : demande à Claude de lancer Moodix (`moodix_launch`), ou double-clique sur `Lancer-Windows.cmd`.
+- **« Une opération GPU est déjà en cours »** : une génération tourne (peut-être la tienne dans le Studio). Claude l'attend avec `moodix_job`.
+- **« … n'a pas tous ses fichiers »** : le modèle n'est pas téléchargé ; Moodix › Paramètres › Modèles.
+- **Le MCP n'apparaît pas dans Claude** : `claude mcp list` ; relance une nouvelle session après `claude mcp add`.
+- **Voir ce que fait le MCP** : ses messages vont dans les journaux MCP de Claude (stderr), jamais dans la conversation.
+
+## 9. Comment ça marche (pour les curieux)
+
+```
+Claude ──(MCP, stdio)──> moodix-mcp ──(HTTP 127.0.0.1:8787, jeton de session)──> Moodix ──> moteur Python (GPU)
+```
+
+- `server.mjs` : point d'entrée, consignes données à Claude à la connexion.
+- `lib/protocol.mjs` : le protocole MCP (JSON-RPC sur stdin/stdout), sans dépendance.
+- `lib/moodix.mjs` : le client HTTP de Moodix (jeton lu sur `/api/bootstrap`, redemandé si Moodix redémarre).
+- `lib/tools.mjs` : les 18 outils ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
+- `lib/sources.mjs` : « PRISE 12@last », « #ref3 », formats.
+- `lib/look.mjs` : aperçus et planches avec FFmpeg (celui du PATH, ou celui de l'environnement Python de Moodix).
+- `tests/` : tests contre un faux Moodix ; `scripts/smoke.mjs` : test contre le vrai.
