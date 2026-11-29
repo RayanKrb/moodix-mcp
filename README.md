@@ -86,12 +86,12 @@ Redémarre Claude Desktop.
 | `moodix_launch` | Lance Moodix (sa fenêtre habituelle) et attend qu'il réponde |
 | `moodix_models` | Modèles par action : ce qu'ils font, entrées, tailles, durées, réglages ; LoRA ; mouvements de caméra |
 | `moodix_projects` | Liste les projets (avec leurs conversations), en crée un, choisit le **projet actuel**, en renomme un |
-| `moodix_conversations` | Les conversations d'un projet avec leurs prises ; en crée une (« Épisode 2 »), choisit la **conversation actuelle**, renomme, déplace vers un autre projet |
+| `moodix_conversations` | Les conversations d'un projet avec leurs prises ; **lit** une conversation (tes consignes, les modèles et tailles utilisés, les PRISES) ; en crée une (« Épisode 2 »), choisit la **conversation actuelle**, renomme, déplace vers un autre projet |
 | `moodix_note` | Écrit un message dans une conversation : plan de l'épisode, bible des personnages, résumé… |
 | `moodix_library` | Les prises d'un projet (PRISE n, modèle, taille, durée, prompt, **chemin du fichier**) ; le détail d'une prise |
 | `moodix_references` | Les références `#refN` d'un projet ; importe des fichiers du PC |
 | `moodix_create_image` | Krea 2 (photo, illustration, 3D, LoRA), Qwen-Image-Edit (retouche avec des mots), MOSS Image (affiches) |
-| `moodix_create_video` | pi H3, LTX 2.5, MiniMax H3 Omni, Wan 2.2 : texte, image de début/fin, références de personnages, format, durée, brouillon/final, caméra, son, LoRA |
+| `moodix_create_video` | pi H3, LTX 2.5, MiniMax H3 Omni, Wan 2.2 : texte, image de début/fin, références de personnages, format, durée, brouillon/final, caméra (travelling, latéral, panoramique, zoom, épaule, suivi… ; orbite et grue refusées comme dans le Studio, pas fiables), son, LoRA |
 | `moodix_extend_video` | Prolonge une vidéo (LTX 2.5, MiniMax H3) |
 | `moodix_create_audio` | Musique avec paroles ou instrumentale (ACE-Step 1.5 XL), bruitages (MOSS-SoundEffect) |
 | `moodix_upscale` | Agrandir et affiner : SeedVR2, Real-ESRGAN image ×4, Real-ESRGAN vidéo ×2 |
@@ -113,6 +113,7 @@ Moodix range tout en **projets** (ex. « LE BOUTON ») qui contiennent des **con
 - **Les notes** (`moodix_note`) : le plan de l'épisode, la bible des personnages, un résumé de ce qui a été fait.
 - Une création qui échoue ou que tu arrêtes ne laisse rien dans la conversation, comme dans le Studio.
 - Si tu as la conversation ouverte dans Moodix pendant que Claude écrit, rien n'est écrasé : Claude relit la conversation et ajoute à la suite. Moodix te propose alors de la recharger (« Cette conversation a changé dans un autre onglet »).
+- **Reprendre un travail** : « fais la suite de l'épisode 1 » → Claude lit d'abord la conversation (un bout du titre suffit, « Épisode 1 ») : il y voit tes consignes et que les prises sont en pi H3 768×1344, et garde le même modèle, la même taille et le même format.
 - Sans rien choisir, les créations vont dans la conversation **« Claude (MCP) »** du projet.
 
 Tu retrouves aussi chaque création dans le Studio, la Pellicule et le Montage de Moodix, et tu peux la reprendre à la main.

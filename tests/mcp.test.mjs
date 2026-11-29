@@ -428,3 +428,21 @@ test('projets : créer (devient l’actuel), renommer, déplacer une conversatio
   const listed = client.text(await client.call('moodix_projects', {}));
   assert.match(listed, /LE BOUTON \(série\) · 2 conversations .*← projet actuel/);
 });
+
+test('les mouvements de caméra que le Studio grise sont refusés, avec quoi faire à la place', async () => {
+  const before = moodix.seen.length;
+  const result = await client.call('moodix_create_video', { prompt: 'x', camera: 'orbit_left' });
+  assert.equal(result.isError, true);
+  assert.match(client.text(result), /pas fiable.*moodix_refilm/s);
+  assert.ok(!moodix.seen.slice(before).some(item => item.path === '/api/tools/action'));
+});
+
+test('lire une conversation : les mots de l’utilisateur entiers, les créations par leur PRISE', async () => {
+  const episode = moodix.history.find(item => item.title === 'LE BOUTON — Épisode 2');
+  episode.messages.push({ role: 'user', content: 'Toujours pi H3 en 768×1344, avec le LoRA ldr_toon.' });
+  const text = client.text(await client.call('moodix_conversations', { action: 'read', project: 'ANIMATION', conversation: 'Épisode 2' }));
+  assert.match(text, /UTILISATEUR : Toujours pi H3 en 768×1344, avec le LoRA ldr_toon\./);
+  assert.match(text, /ASSISTANT : Plan 1 : Kevin découvre le deuxième bouton\. → create_video/);
+  assert.match(text, /= PRISE 50 · pi H3 · 768×1344 · 5,17 s/);
+  assert.match(text, /\(Claude \(MCP\) · Vidéo : Kevin finds a second button\./);
+});
