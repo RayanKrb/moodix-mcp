@@ -19,8 +19,16 @@ function pretendMoodix() {
     token = tokens[0],
     jobPolls = 0,
     job = null,
-    busy = false;
+    busy = false,
+    fail = false,
+    staleOnce = false,
+    calls = 0;
+  // Conversations as lib/history.mjs keeps them: their messages and a revision a save must name.
   const history = [];
+  const projectList = [
+    { id: 'inbox', name: 'Conversations' },
+    { id: 'p-anim', name: 'ANIMATION' },
+  ];
   const workflows = {
     create_image: [
       { id: 'krea', name: 'Krea 2', family: 'krea2', direct: true, styled: true, roles: { source: { count: 1 } }, settings: [{ key: 'steps', fixed: true, default: 8 }, { key: 'denoise', fixed: false, default: 0.6 }] },
@@ -57,10 +65,49 @@ function pretendMoodix() {
     seen.push({ method: req.method, path, body, tab: req.headers['x-moodix-tab'], origin: req.headers.origin, host: req.headers.host });
     if (path === '/api/bootstrap') return send(200, { application: 'atelier-local', token, version: '0.6.999', status: { state: 'ready', remote: { name: 'ChatGPT', model: 'gpt' } } });
     if (req.headers.authorization !== `Bearer ${token}`) return send(401, { error: 'Accès refusé. Rechargez la page.' });
-    if (path === '/api/projects') return send(200, { projects: [{ id: 'inbox', name: 'Conversations' }, { id: 'p-anim', name: 'ANIMATION' }] });
-    if (path === '/api/history' && req.method === 'GET') return send(200, { conversations: history });
+    if (path === '/api/projects') return send(200, { projects: projectList });
+    if (path === '/api/projects/save') {
+      if (body.id) {
+        const found = projectList.find(item => item.id === body.id);
+        found.name = body.name;
+        return send(200, { project: found });
+      }
+      projectList.push({ id: `p-${projectList.length}`, name: body.name });
+      return send(200, { project: projectList.at(-1) });
+    }
+    if (path === '/api/projects/move') {
+      const found = history.find(item => item.id === body.id);
+      found.projectId = body.projectId;
+      return send(200, { conversation: found });
+    }
+    if (path === '/api/history' && req.method === 'GET')
+      return send(200, { conversations: history.map(({ messages, ...summary }) => summary) });
+    if (path.startsWith('/api/history/') && req.method === 'GET') {
+      const found = history.find(item => item.id === path.slice('/api/history/'.length));
+      return found ? send(200, structuredClone(found)) : send(404, { error: 'Conversation introuvable.' });
+    }
     if (path === '/api/history/save') {
-      history.push({ id: body.id, projectId: body.projectId ?? 'inbox', title: body.messages[0].content.slice(0, 20) });
+      const found = history.find(item => item.id === body.id);
+      if (job?.running && job.conversationId === body.id) return send(409, { error: 'Attendez la fin de la génération.' });
+      if (found) {
+        if (staleOnce) {
+          // A page of Moodix wrote it meanwhile: refused once, as lib/history.mjs refuses a stale revision.
+          staleOnce = false;
+          found.revision++;
+          return send(409, { error: 'Cette conversation a changé dans un autre onglet.', stale: true });
+        }
+        if (Number.isInteger(body.revision) && body.revision !== found.revision) return send(409, { error: 'Cette conversation a changé dans un autre onglet.', stale: true });
+        Object.assign(found, { messages: body.messages, revision: found.revision + 1, updatedAt: new Date().toISOString() });
+        return send(200, { conversation: found });
+      }
+      history.push({
+        id: body.id,
+        projectId: body.projectId ?? 'inbox',
+        title: String(body.messages[0].content).slice(0, 20),
+        messages: body.messages,
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+      });
       return send(200, { conversation: history.at(-1) });
     }
     if (path === '/api/history/rename') {
@@ -74,32 +121,45 @@ function pretendMoodix() {
     if (path === '/api/tools/action') {
       if (busy) return send(409, { error: 'Une opération GPU est déjà en cours.' });
       const video = body.name === 'create_video';
+      if (!body.estimate) {
+        calls++;
+        job = { conversationId: body.conversationId, callId: `action${calls}`, video, args: JSON.stringify(body.arguments) };
+      }
       return send(200, {
         requestId: '11111111-1111-4111-8111-111111111111',
         approvalToken: 'approval',
+        call: { id: `action${calls}`, type: 'function', function: { name: body.name, arguments: JSON.stringify(body.arguments) } },
         workflowName: video ? 'pi H3' : 'Krea 2',
         ...(video ? { mediaType: 'video' } : {}),
         notes: video ? ['Durée : 5 s → 5,17 s, la plus proche que pi H3 permet.'] : [],
         plan: { parameters: video ? { width: 768, height: 1344, frames: 124, fps: 24, stage: 'final' } : { width: body.arguments.width, height: body.arguments.height } },
       });
     }
-    if (path === '/api/tools/revise') return send(200, { requestId: body.requestId, approvalToken: 'approval-2', workflowName: 'pi H3', mediaType: 'video', plan: { parameters: {} } });
+    // A revision gives the whole proposal again, under a new token (ToolRuntime.revise).
+    if (path === '/api/tools/revise') return send(200, { requestId: body.requestId, approvalToken: 'approval-2', workflowName: job.video ? 'pi H3' : 'Krea 2', ...(job.video ? { mediaType: 'video' } : {}), call: { id: job.callId, type: 'function', function: { name: job.video ? 'create_video' : 'create_image', arguments: job.args } }, plan: { parameters: {} } });
     if (path === '/api/tools/execute') {
       jobPolls = 0;
-      job = { id: 'job-1', video: seen.some(item => item.path === '/api/tools/action' && item.body?.name === 'create_video') };
-      return send(202, { id: 'job-1', state: 'checking' });
+      job.id = `job-${calls}`;
+      // While its take is being made, its conversation cannot be saved (runtime.writes).
+      job.running = true;
+      return send(202, { id: job.id, state: 'checking' });
     }
     if (path === '/api/tools/job') {
-      if (!job) return send(200, null);
+      if (!job?.id) return send(200, null);
       jobPolls++;
-      if (jobPolls < 2) return send(200, { id: job.id, state: 'generating', progress: 'Génération · 1/4', fraction: 0.4 });
+      const where = { conversationId: job.conversationId, callId: job.callId };
+      if (jobPolls < 2) return send(200, { id: job.id, state: 'generating', progress: 'Génération · 1/4', fraction: 0.4, ...where });
+      job.running = false;
+      if (fail) return send(200, { id: job.id, state: 'error', error: 'Mémoire vidéo insuffisante.', ...where });
       return send(200, {
         id: job.id,
         state: 'done',
         elapsed: { ms: 51_000 },
+        ...where,
         record: {
           id: 'run-new',
-          conversationId: history[0]?.id,
+          callId: job.callId,
+          conversationId: job.conversationId,
           mediaType: job.video ? 'video' : 'image',
           workflowName: job.video ? 'pi H3' : 'Krea 2',
           prompt: 'made',
@@ -116,7 +176,10 @@ function pretendMoodix() {
     seen,
     rotateToken: () => (token = tokens[1]),
     setBusy: value => (busy = value),
+    setFail: value => (fail = value),
+    staleNextSave: () => (staleOnce = true),
     history,
+    projectList,
     listen: () => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port))),
     close: () => new Promise(resolve => server.close(resolve)),
   };
@@ -146,7 +209,7 @@ test('la poignée de main MCP et la liste des outils', async () => {
   assert.equal(client.init.serverInfo.name, 'moodix');
   assert.match(client.init.instructions, /PRISE 12@last/);
   const { tools } = (await client.request('tools/list')).result;
-  assert.equal(tools.length, 18);
+  assert.equal(tools.length, 20);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tool.description.length > 40, tool.name);
@@ -194,6 +257,19 @@ test('une image : conversation « Claude (MCP) » créée dans le projet, taille
   assert.match(text, /Moodix[\\/]output[\\/]image[\\/]new\.png/);
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8'));
   assert.equal(state.conversations['p-anim'], moodix.history[0].id);
+  // Written in its conversation as the Studio writes a take: a line for the model, its call, its result.
+  const [, line, call, result2] = moodix.history[0].messages;
+  assert.equal(line.internal, true);
+  assert.match(line.content, /^Claude \(MCP\) · Image : A red button\./);
+  assert.equal(call.role, 'assistant');
+  assert.equal(call.tool_calls[0].id, 'action1');
+  assert.equal(call.tool_calls[0].function.name, 'create_image');
+  assert.equal(result2.role, 'tool');
+  assert.equal(result2.tool_call_id, 'action1');
+  const content = JSON.parse(result2.content);
+  assert.equal(content.status, 'success');
+  assert.deepEqual(content.takes, [50]);
+  assert.equal(content.studio, true);
 });
 
 test('une vidéo qui part de la dernière image d’une prise, avec un jeton changé entre-temps', async () => {
@@ -277,4 +353,78 @@ test('Moodix éteint : le MCP le dit et propose moodix_launch', async () => {
   } finally {
     await off.close();
   }
+});
+
+test('un épisode = une conversation du projet, qui devient l’actuelle et reçoit les créations', async () => {
+  const made = await client.call('moodix_conversations', {
+    action: 'create',
+    title: 'LE BOUTON — Épisode 2',
+    brief: 'Kevin trouve un deuxième bouton.',
+  });
+  assert.ok(!made.isError, client.text(made));
+  const episode = moodix.history.find(item => item.title === 'LE BOUTON — Épisode 2');
+  assert.equal(episode.projectId, 'p-anim');
+  assert.match(episode.messages[0].content, /Kevin trouve un deuxième bouton/);
+  const result = await client.call('moodix_create_video', {
+    prompt: 'Kevin finds a second button.',
+    message: 'Plan 1 : Kevin découvre le deuxième bouton.',
+    intention: 'Le premier plan de l’épisode 2.',
+  });
+  const text = client.text(result);
+  assert.ok(!result.isError, text);
+  assert.match(text, /conversation « LE BOUTON — Épisode 2 »/);
+  const [, line, call, answer] = episode.messages;
+  assert.match(line.content, /^Claude \(MCP\) · Vidéo : Kevin finds a second button\./);
+  assert.equal(call.content, 'Plan 1 : Kevin découvre le deuxième bouton.');
+  assert.equal(call.planned, true);
+  assert.equal(answer.tool_call_id, call.tool_calls[0].id);
+  const listed = client.text(await client.call('moodix_conversations', {}));
+  assert.match(listed, /« LE BOUTON — Épisode 2 ».*← actuelle/);
+});
+
+test('un titre de conversation qui n’existe pas encore la crée', async () => {
+  const result = await client.call('moodix_create_image', { prompt: 'Gilbert alone.', conversation: 'Épisode 3', look: false });
+  assert.ok(!result.isError, client.text(result));
+  const third = moodix.history.find(item => item.title === 'Épisode 3');
+  assert.ok(third);
+  assert.equal(third.messages.at(-1).role, 'tool');
+  // The one named becomes the current one.
+  assert.match(client.text(await client.call('moodix_status')), /conversation « Épisode 3 »/);
+});
+
+test('une création qui échoue ne laisse rien dans la conversation', async () => {
+  const third = moodix.history.find(item => item.title === 'Épisode 3');
+  const before = third.messages.length;
+  moodix.setFail(true);
+  const result = await client.call('moodix_create_image', { prompt: 'Broken.', look: false });
+  moodix.setFail(false);
+  assert.equal(result.isError, true);
+  assert.match(client.text(result), /Mémoire vidéo insuffisante/);
+  assert.equal(third.messages.length, before);
+});
+
+test('une conversation écrite entre-temps par Moodix est relue, jamais écrasée', async () => {
+  const third = moodix.history.find(item => item.title === 'Épisode 3');
+  third.messages.push({ role: 'user', content: 'Écrit dans Moodix pendant ce temps.' });
+  moodix.staleNextSave();
+  const result = await client.call('moodix_note', { text: 'Plan de l’épisode 3 : trois plans.' });
+  assert.ok(!result.isError, client.text(result));
+  assert.equal(third.messages.at(-2).content, 'Écrit dans Moodix pendant ce temps.');
+  assert.equal(third.messages.at(-1).content, 'Plan de l’épisode 3 : trois plans.');
+  assert.equal(third.messages.at(-1).role, 'assistant');
+});
+
+test('projets : créer (devient l’actuel), renommer, déplacer une conversation', async () => {
+  let result = await client.call('moodix_projects', { create: 'LE BOUTON' });
+  assert.match(client.text(result), /projet actuel/);
+  const project = moodix.projectList.find(item => item.name === 'LE BOUTON');
+  result = await client.call('moodix_conversations', { action: 'create', title: 'Épisode 1' });
+  assert.equal(moodix.history.find(item => item.title === 'Épisode 1').projectId, project.id);
+  result = await client.call('moodix_projects', { rename: 'LE BOUTON', name: 'LE BOUTON (série)' });
+  assert.equal(project.name, 'LE BOUTON (série)');
+  result = await client.call('moodix_conversations', { action: 'move', project: 'ANIMATION', conversation: 'Épisode 3', to_project: 'LE BOUTON (série)' });
+  assert.ok(!result.isError, client.text(result));
+  assert.equal(moodix.history.find(item => item.title === 'Épisode 3').projectId, project.id);
+  const listed = client.text(await client.call('moodix_projects', {}));
+  assert.match(listed, /LE BOUTON \(série\) · 2 conversations .*← projet actuel/);
 });

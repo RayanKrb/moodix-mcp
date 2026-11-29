@@ -78,14 +78,16 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (18 outils)
+## 4. Ce que Claude peut faire (20 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
 | `moodix_status` | Moodix tourne ? version, modèle de chat, génération en cours, mémoire de la carte, modèles prêts |
 | `moodix_launch` | Lance Moodix (sa fenêtre habituelle) et attend qu'il réponde |
 | `moodix_models` | Modèles par action : ce qu'ils font, entrées, tailles, durées, réglages ; LoRA ; mouvements de caméra |
-| `moodix_projects` | Liste les projets, en crée un |
+| `moodix_projects` | Liste les projets (avec leurs conversations), en crée un, choisit le **projet actuel**, en renomme un |
+| `moodix_conversations` | Les conversations d'un projet avec leurs prises ; en crée une (« Épisode 2 »), choisit la **conversation actuelle**, renomme, déplace vers un autre projet |
+| `moodix_note` | Écrit un message dans une conversation : plan de l'épisode, bible des personnages, résumé… |
 | `moodix_library` | Les prises d'un projet (PRISE n, modèle, taille, durée, prompt, **chemin du fichier**) ; le détail d'une prise |
 | `moodix_references` | Les références `#refN` d'un projet ; importe des fichiers du PC |
 | `moodix_create_image` | Krea 2 (photo, illustration, 3D, LoRA), Qwen-Image-Edit (retouche avec des mots), MOSS Image (affiches) |
@@ -101,7 +103,19 @@ Redémarre Claude Desktop.
 | `moodix_cancel` | Arrêter la génération en cours |
 | `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter |
 
-Chaque création faite par Claude arrive dans la conversation **« Claude (MCP) »** du projet, avec un numéro de **PRISE** comme les tiennes : tu la retrouves dans le Studio, la Pellicule et le Montage de Moodix, et tu peux la reprendre à la main.
+### Projets et conversations : comme dans Moodix
+
+Moodix range tout en **projets** (ex. « LE BOUTON ») qui contiennent des **conversations** (ex. « Épisode 1 », « Épisode 2 »). Le MCP fait pareil :
+
+- **Projet actuel** : celui où vont les créations de Claude. Il change quand tu dis « crée le projet LE BOUTON » ou « passe sur le projet MATRIX » (`moodix_projects` create / use). Il est retenu d'une session à l'autre. Au départ : `MOODIX_PROJECT`.
+- **Conversation actuelle** : la discussion du projet où s'écrivent les créations. « Nouvel épisode : LE BOUTON — Épisode 2 » crée la conversation et la rend actuelle (`moodix_conversations` create). Tu peux aussi nommer une conversation dans la demande (« mets-le dans Épisode 3 ») : si elle n'existe pas, elle est créée.
+- **Chaque création s'écrit dans la conversation**, exactement comme une création du Studio : la phrase de Claude (« Plan 3 : Kevin appuie sur le bouton »), puis la carte de l'image, de la vidéo ou du son avec sa **PRISE** et son temps de génération. Quand tu ouvres la conversation dans Moodix, ça se lit comme une vraie discussion, et le chat de Moodix (ChatGPT) voit tout si tu continues là-bas.
+- **Les notes** (`moodix_note`) : le plan de l'épisode, la bible des personnages, un résumé de ce qui a été fait.
+- Une création qui échoue ou que tu arrêtes ne laisse rien dans la conversation, comme dans le Studio.
+- Si tu as la conversation ouverte dans Moodix pendant que Claude écrit, rien n'est écrasé : Claude relit la conversation et ajoute à la suite. Moodix te propose alors de la recharger (« Cette conversation a changé dans un autre onglet »).
+- Sans rien choisir, les créations vont dans la conversation **« Claude (MCP) »** du projet.
+
+Tu retrouves aussi chaque création dans le Studio, la Pellicule et le Montage de Moodix, et tu peux la reprendre à la main.
 
 Chaque appel d'outil passe par la demande d'autorisation de Claude Code : tu vois ce qui va être lancé avant que ça parte. Pour ne plus être interrogé sur les outils qui ne font que lire, ajoute-les à tes permissions (`mcp__moodix__moodix_status`, `mcp__moodix__moodix_library`, `mcp__moodix__moodix_look`…).
 
@@ -110,6 +124,9 @@ Chaque appel d'outil passe par la demande d'autorisation de Claude Code : tu voi
 Des exemples de demandes, telles quelles :
 
 - « Regarde où en est Moodix et quels modèles vidéo sont prêts. »
+- « Crée le projet LE BOUTON, puis la conversation "Épisode 1 — Ne touche pas" avec le pitch : Kevin appuie sur le bouton interdit. »
+- « Nouvel épisode : crée "Épisode 2" et écris dedans le plan en 6 plans de 5 secondes. »
+- « Montre-moi les conversations du projet ANIMATION et les prises de "LE BOUTON — Épisode 1". »
 - « Dans le projet ANIMATION, montre-moi les 5 dernières prises et regarde la PRISE 49. »
 - « Fais une image de Kevin de face, style ldr_toon, en 9:16, avec le LoRA ldrToonStylized3DCartoon à 1.0. »
 - « Fais le plan suivant à partir de la dernière image de la PRISE 49 : Gilbert bébé appuie sur le bouton, 5 secondes, pi H3, en 9:16. Montre-moi la planche quand c'est fini. »
@@ -129,6 +146,7 @@ Des exemples de demandes, telles quelles :
 
 ## 6. Faire une série d'animation (méthode)
 
+0. **Un projet par série, une conversation par épisode** : « crée le projet LE BOUTON », puis « nouvel épisode : Épisode 1 ». Claude y écrit le plan de l'épisode, puis chaque plan arrive dans la conversation avec sa PRISE.
 1. **La bible des personnages** : une description fixe de chacun (forme, couleurs, vêtements, accessoires), répétée **mot pour mot** dans chaque prompt. C'est ce qui garde Kevin identique d'un plan à l'autre.
 2. **Les feuilles de personnage** : une image de chacun (Krea 2 + LoRA de style), importée ou gardée comme prise ; elle sert de référence (`references`) à MiniMax H3 Omni (jusqu'à 3) ou LTX 2.5 (jusqu'à 2).
 3. **Plan par plan** : le premier plan depuis une image de décor, les suivants avec `start_image: "PRISE n@last"`. pi H3 est le plus rapide (≈ 50 s en brouillon, ≈ 3 min en final 768×1344 sur la 4070).
@@ -165,7 +183,7 @@ Claude ──(MCP, stdio)──> moodix-mcp ──(HTTP 127.0.0.1:8787, jeton de
 - `server.mjs` : point d'entrée, consignes données à Claude à la connexion.
 - `lib/protocol.mjs` : le protocole MCP (JSON-RPC sur stdin/stdout), sans dépendance.
 - `lib/moodix.mjs` : le client HTTP de Moodix (jeton lu sur `/api/bootstrap`, redemandé si Moodix redémarre).
-- `lib/tools.mjs` : les 18 outils ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
+- `lib/tools.mjs` : les 20 outils (les conversations s'écrivent par `/api/history/save` avec la révision lue, comme la page) ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
 - `lib/sources.mjs` : « PRISE 12@last », « #ref3 », formats.
 - `lib/look.mjs` : aperçus et planches avec FFmpeg (celui du PATH, ou celui de l'environnement Python de Moodix).
 - `tests/` : tests contre un faux Moodix ; `scripts/smoke.mjs` : test contre le vrai.
