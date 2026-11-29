@@ -101,7 +101,7 @@ Redémarre Claude Desktop.
 | `moodix_look` | **Claude regarde** : l'image, ou une planche de 4 à 16 images d'une vidéo |
 | `moodix_job` | La génération en cours (lancée par Claude, par toi dans le Studio ou par le chat) ; attendre sa fin |
 | `moodix_cancel` | Arrêter la génération en cours |
-| `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter |
+| `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter ; une prolongation posée après sa vidéo d'origine ne garde que sa suite |
 
 ### Projets et conversations : comme dans Moodix
 
@@ -156,7 +156,27 @@ Des exemples de demandes, telles quelles :
 6. **Son** : la musique et les bruitages avec `moodix_create_audio`.
 7. **Montage** : `moodix_montage` assemble tout dans la Bobine et exporte le film ; tu peux ensuite retoucher la bobine à la main dans Moodix.
 
-## 7. Après une mise à jour de Moodix
+## 7. Testé en vrai (RTX 4070 12 Go, Moodix 0.6.509, 29/11/2026)
+
+Chaque outil a tourné sur la vraie app, dans un projet de test, puis vérifié à l'œil (aperçus, planches, conversation ouverte dans Moodix) :
+
+| Ce qui a été fait | Temps |
+| --- | --- |
+| Créer, renommer un projet ; créer une conversation ; note ; import d'une image (préparée par le MCP) | < 1 s |
+| Image Krea 2 512×768 avec LoRA LDR Toon 1,0 | 30 s |
+| Retouche Qwen-Image-Edit (« le bouton devient bleu ») | 44 s |
+| Upscale Real-ESRGAN ×4 · SeedVR2 ×2 (2048×2048) | 3 s · 15 s |
+| Vidéo pi H3 brouillon 9:16 depuis une image, panoramique lent | 57 s |
+| Interpolation RIFE ×2 · prolongation LTX 2.5 de 2 s · upscale vidéo ×2 | 4 s · 55 s · 23 s |
+| Changer la caméra (20° à droite) | 3 min |
+| Bruitage 3 s · musique 15 s | 1 min 11 · 32 s |
+| Montage 3 plans + musique + bruitage, exporté en 9:16 | 3 s |
+| Arrêt d'une génération lancée sans attendre (rien ne reste dans la conversation) | 3 s |
+| Aperçu sans lancer : LTX 2.5 final 896×1600, 5 s | ~3 min 14 estimées |
+
+Une vidéo pi H3 **finale** 768×1344 de 5 s prend environ 3 min.
+
+## 8. Après une mise à jour de Moodix
 
 Lance Moodix, puis :
 
@@ -167,7 +187,7 @@ npm run smoke
 
 Ce test lit tout sans rien générer (état, modèles, projets, prises, planche de la dernière prise). S'il finit par `OK`, le MCP marche avec la nouvelle version. Options : `node scripts/smoke.mjs --image` (une petite image, ~30 s de carte), `--video` (un brouillon pi H3, ~1 min), `--project=ANIMATION`. Il ne lance jamais rien si Moodix génère déjà.
 
-## 8. Dépannage
+## 9. Dépannage
 
 - **« Moodix n'est pas lancé »** : demande à Claude de lancer Moodix (`moodix_launch`), ou double-clique sur `Lancer-Windows.cmd`.
 - **« Une opération GPU est déjà en cours »** : une génération tourne (peut-être la tienne dans le Studio). Claude l'attend avec `moodix_job`.
@@ -175,7 +195,7 @@ Ce test lit tout sans rien générer (état, modèles, projets, prises, planche 
 - **Le MCP n'apparaît pas dans Claude** : `claude mcp list` ; relance une nouvelle session après `claude mcp add`.
 - **Voir ce que fait le MCP** : ses messages vont dans les journaux MCP de Claude (stderr), jamais dans la conversation.
 
-## 9. Comment ça marche (pour les curieux)
+## 10. Comment ça marche (pour les curieux)
 
 ```
 Claude ──(MCP, stdio)──> moodix-mcp ──(HTTP 127.0.0.1:8787, jeton de session)──> Moodix ──> moteur Python (GPU)
