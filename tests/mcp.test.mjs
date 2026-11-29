@@ -34,6 +34,7 @@ function pretendMoodix() {
       { id: 'krea', name: 'Krea 2', family: 'krea2', direct: true, styled: true, roles: { source: { count: 1 } }, settings: [{ key: 'steps', fixed: true, default: 8 }, { key: 'denoise', fixed: false, default: 0.6 }] },
       { id: 'qwen', name: 'Qwen-Image-Edit', family: 'qwen_image_edit', direct: false, roles: { source: { count: 1, required: true } }, settings: [] },
     ],
+    upscale: [{ id: 'seedvr2', name: 'SeedVR2', family: 'seedvr2', direct: false, roles: { source: { count: 1, required: true } }, settings: [] }],
     create_video: [
       { id: 'pih3', name: 'pi H3', family: 'pi_h3', direct: false, camera: true, roles: { start_image: { count: 1 } }, settings: [{ key: 'audio', fixed: true, default: true }], lengths: { seconds: [5.17], standard: 5.17 }, size: { width: 768, height: 448 }, final: { width: 1344, height: 768 } },
     ],
@@ -209,7 +210,7 @@ test('la poignée de main MCP et la liste des outils', async () => {
   assert.equal(client.init.serverInfo.name, 'moodix');
   assert.match(client.init.instructions, /PRISE 12@last/);
   const { tools } = (await client.request('tools/list')).result;
-  assert.equal(tools.length, 21);
+  assert.equal(tools.length, 24);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tool.description.length > 40, tool.name);
@@ -445,4 +446,98 @@ test('lire une conversation : les mots de l’utilisateur entiers, les création
   assert.match(text, /ASSISTANT : Plan 1 : Kevin découvre le deuxième bouton\. → create_video/);
   assert.match(text, /= PRISE 50 · pi H3 · 768×1344 · 5,17 s/);
   assert.match(text, /\(Claude \(MCP\) · Vidéo : Kevin finds a second button\./);
+});
+
+// ------------------------------------------------------------------ continuité (lib/continuity.mjs)
+
+test('la bible : les personnages et le monde ajoutés mot pour mot, et la durée longue sans durée demandée', async () => {
+  let result = await client.call('moodix_bible', { action: 'set', project: 'ANIMATION', name: 'Pico', description: 'a tiny round hedgehog with soft brown spikes, huge green eyes and a red scarf', refs: ['#ref3'] });
+  assert.ok(!result.isError, client.text(result));
+  await client.call('moodix_bible', { action: 'world', project: 'ANIMATION', world: 'stylized 3D animated film look, warm golden light' });
+  assert.match(client.text(await client.call('moodix_bible', { project: 'ANIMATION' })), /Pico : a tiny round hedgehog.*#ref3/s);
+  moodix.seen.length = 0;
+  result = await client.call('moodix_create_video', { prompt: 'Pico sniffs a red chili.', project: 'ANIMATION', cast: ['pico'], start_image: 'PRISE 49@last' });
+  assert.ok(!result.isError, client.text(result));
+  const action = moodix.seen.find(item => item.path === '/api/tools/action' && item.body);
+  const prompt = action.body.arguments.prompt;
+  assert.match(prompt, /^Continuous shot: the action continues seamlessly/);
+  assert.match(prompt, /Pico sniffs a red chili\. Characters, exactly as described: Pico: a tiny round hedgehog with soft brown spikes, huge green eyes and a red scarf\. Style and world: stylized 3D animated film look, warm golden light\.$/);
+  assert.equal(action.body.arguments.duration, 7);
+  // pi H3 takes no references: none sent.
+  assert.equal(action.body.arguments.reference, undefined);
+  // An unknown character is refused before anything is asked of Moodix.
+  const before = moodix.seen.length;
+  result = await client.call('moodix_create_video', { prompt: 'x', project: 'ANIMATION', cast: ['Bob'] });
+  assert.equal(result.isError, true);
+  assert.match(client.text(result), /Personnage inconnu.*Pico/s);
+  assert.ok(!moodix.seen.slice(before).some(item => item.path === '/api/tools/action'));
+});
+
+test('moodix_defaults garde la durée longue de l’utilisateur', async () => {
+  assert.match(client.text(await client.call('moodix_defaults', { video_seconds: 8 })), /8 s/);
+  moodix.seen.length = 0;
+  await client.call('moodix_create_video', { prompt: 'Pico runs.', project: 'ANIMATION' });
+  assert.equal(moodix.seen.find(item => item.path === '/api/tools/action' && item.body).body.arguments.duration, 8);
+  await client.call('moodix_defaults', { video_seconds: 7 });
+});
+
+const PIMENT = [
+  { prompt: 'Pico sneaks toward the chili.' },
+  { prompt: 'Pico grabs the chili.' },
+  { prompt: 'Pico bites the chili.' },
+  { prompt: 'Smoke pours out of his ears.', link: 'angle', angle: 'Extreme close-up on Pico’s face, same moment.' },
+];
+
+test('moodix_sequence plan : les étapes sans rien lancer, un nettoyage après les enchaînements, un nouvel angle', async () => {
+  moodix.seen.length = 0;
+  const result = await client.call('moodix_sequence', { project: 'ANIMATION', title: 'Le Piment', start: 'PRISE 49', cast: ['Pico'], reanchor_every: 1, shots: PIMENT });
+  const text = client.text(result);
+  assert.ok(!result.isError, text);
+  assert.match(text, /Plan 1 · vidéo depuis l’image de départ/);
+  assert.match(text, /Plan 3 · nettoyage de la dernière image du plan 2/);
+  assert.match(text, /Plan 3 · vidéo depuis cette image nettoyée/);
+  assert.match(text, /Plan 4 · nouvel angle du même instant/);
+  assert.match(text, /Rien n’est lancé/);
+  assert.ok(!moodix.seen.some(item => item.path === '/api/tools/execute'));
+  // A change of angle without its words is refused.
+  const bad = await client.call('moodix_sequence', { project: 'ANIMATION', start: 'PRISE 49', shots: [{ prompt: 'a' }, { prompt: 'b', link: 'angle' }] });
+  assert.equal(bad.isError, true);
+  assert.match(client.text(bad), /changement d’angle/);
+});
+
+test('moodix_sequence run : chaque plan part de la dernière image du précédent, puis les plans du montage sans saccade', async () => {
+  moodix.seen.length = 0;
+  const result = await client.call('moodix_sequence', { action: 'run', project: 'ANIMATION', title: 'Le Piment', start: 'PRISE 49', cast: ['Pico'], reanchor_every: 1, shots: PIMENT });
+  assert.ok(!result.isError, client.text(result));
+  assert.match(client.text(result), /arrière-plan/);
+  let text = '';
+  for (let tries = 0; tries < 80; tries++) {
+    text = client.text(await client.call('moodix_sequence', { action: 'status' }));
+    if (!/· running/.test(text)) break;
+    await new Promise(done => setTimeout(done, 500));
+  }
+  assert.match(text, /✅ Séquence « Le Piment »/, text);
+  const actions = moodix.seen.filter(item => item.path === '/api/tools/action' && !item.body.estimate).map(item => item.body);
+  assert.deepEqual(actions.map(item => item.name), ['create_video', 'create_video', 'upscale', 'create_video', 'create_image', 'create_video']);
+  // Plan 1 from the start take, a video: its last frame.
+  assert.deepEqual(actions[0].arguments.start_image, { output: VIDEO_RUN, conversation: CONVERSATION_OF_TAKES, frame: 'last' });
+  assert.equal(actions[0].arguments.duration, 7);
+  assert.doesNotMatch(actions[0].arguments.prompt, /Continuous shot/);
+  // Plan 2 from the last frame of plan 1, going on with the action.
+  assert.deepEqual(actions[1].arguments.start_image, { output: 'run-new', conversation: actions[1].conversationId, frame: 'last' });
+  assert.match(actions[1].arguments.prompt, /^Continuous shot/);
+  // The last frame of plan 2 restored at the same size, then plan 3 from it, going on with the action.
+  assert.equal(actions[2].arguments.source.frame, 'last');
+  assert.equal(actions[2].arguments.source.output, 'run-new');
+  assert.equal(actions[2].arguments.scale, 1);
+  assert.deepEqual(actions[3].arguments.start_image, { output: 'run-new', conversation: actions[3].conversationId });
+  assert.match(actions[3].arguments.prompt, /^Continuous shot/);
+  // The new angle: the last frame of plan 3 edited with Pico's reference, then animated.
+  assert.equal(actions[4].arguments.workflow, 'qwen');
+  assert.equal(actions[4].arguments.source.frame, 'last');
+  assert.deepEqual(actions[4].arguments.reference, [{ resource: 'res-3' }]);
+  assert.match(actions[4].arguments.prompt, /Extreme close-up on Pico’s face.*Characters, exactly as described: Pico/);
+  assert.doesNotMatch(actions[5].arguments.prompt, /Continuous shot/);
+  // The plans of the edit: those that go on from a frame lose it.
+  assert.match(text, /\[\{"take":"PRISE 50"\},\{"take":"PRISE 50","from":0\.042\},\{"take":"PRISE 50","from":0\.042\},\{"take":"PRISE 50"\}\]/);
 });

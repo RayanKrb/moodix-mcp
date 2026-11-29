@@ -78,7 +78,7 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (21 outils)
+## 4. Ce que Claude peut faire (24 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
@@ -102,6 +102,9 @@ Redémarre Claude Desktop.
 | `moodix_look` | **Claude regarde** : l'image, ou une planche de 4 à 16 images d'une vidéo |
 | `moodix_job` | La génération en cours (lancée par Claude, par toi dans le Studio ou par le chat) ; attendre sa fin |
 | `moodix_cancel` | Arrêter la génération en cours |
+| `moodix_bible` | **La bible d'un projet** : la description fixe de chaque personnage (en anglais) et du monde, avec leurs images de référence. Toute création qui nomme ses personnages (`cast`) la reçoit mot pour mot |
+| `moodix_sequence` | **Enchaîner des plans sans saccade** depuis UNE image de départ : chaque plan part de la dernière image du précédent, un changement d'angle refait le même instant sous un autre angle, la dernière image est nettoyée avant qu'elle ne dérive. `plan` (rien de lancé) → `run` (en arrière-plan) → `status` (et les plans du montage tout prêts) |
+| `moodix_defaults` | Tes réglages gardés : la durée d'un plan vidéo quand aucune n'est demandée (7 s au départ) et le nombre d'enchaînements avant nettoyage |
 | `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter ; une prolongation posée après sa vidéo d'origine ne garde que sa suite |
 
 ### Projets et conversations : comme dans Moodix
@@ -155,16 +158,27 @@ Des exemples de demandes, telles quelles :
 | `#ref3` | la référence #ref3 du projet |
 | `C:\…\kevin.png` | un fichier du PC (importé comme référence) |
 
-## 6. Faire une série d'animation (méthode)
+## 6. Faire un film qui se suit (la méthode de continuité)
 
-0. **Un projet par série, une conversation par épisode** : « crée le projet LE BOUTON », puis « nouvel épisode : Épisode 1 ». Claude y écrit le plan de l'épisode, puis chaque plan arrive dans la conversation avec sa PRISE.
-1. **La bible des personnages** : une description fixe de chacun (forme, couleurs, vêtements, accessoires), répétée **mot pour mot** dans chaque prompt. C'est ce qui garde Kevin identique d'un plan à l'autre.
-2. **Les feuilles de personnage** : une image de chacun (Krea 2 + LoRA de style), importée ou gardée comme prise ; elle sert de référence (`references`) à MiniMax H3 Omni (jusqu'à 3) ou LTX 2.5 (jusqu'à 2).
-3. **Plan par plan** : le premier plan depuis une image de décor, les suivants avec `start_image: "PRISE n@last"`. pi H3 est le plus rapide (≈ 50 s en brouillon, ≈ 3 min en final 768×1344 sur la 4070).
-4. **Brouillon puis final** : `quality: "draft"` pour tester l'action, puis le même prompt en `final`.
-5. **Vérifier** : `moodix_look` sur chaque plan ; Claude corrige le prompt et relance si besoin.
-6. **Son** : la musique et les bruitages avec `moodix_create_audio`.
-7. **Montage** : `moodix_montage` assemble tout dans la Bobine et exporte le film ; tu peux ensuite retoucher la bobine à la main dans Moodix.
+Le problème des vidéos IA : chaque plan de 5 s qui repart d'une nouvelle image, c'est un nouveau lieu et un nouveau visage, et on ne comprend rien. La méthode, depuis la v1.5 :
+
+1. **Un projet par série, une conversation par épisode** (« crée le projet LE BOUTON », puis « nouvel épisode : Épisode 1 »).
+2. **La bible** (`moodix_bible`) : la description fixe de chaque personnage, en anglais, plus le monde (style, lumière, rendu), plus leurs images de référence (une planche faite avec Krea 2 et ton LoRA). Ensuite, chaque création qui nomme ses personnages (`cast: ["Pico"]`) reçoit ces mots tels quels : c'est ce qui garde les visages d'un plan à l'autre.
+3. **UNE image de départ** (Krea 2 + LoRA + `cast`). Jamais une nouvelle image par plan, et pas d'image de fin imposée sauf si elle vient de la même scène.
+4. **La séquence** (`moodix_sequence`), qui tourne tout le film à partir de cette image :
+
+   | Lien | Ce qui se passe | Quand |
+   | --- | --- | --- |
+   | `continue` (défaut) | le plan part de **la dernière image du plan d'avant**, et le prompt dit au modèle de continuer l'action sans couper | l'action continue |
+   | `angle` | le **même instant sous un autre angle** : la dernière image retouchée par Qwen-Image-Edit (avec les références des personnages), puis animée | une réaction en gros plan, un contrechamp : une coupe de film d'animation |
+   | `cut` | le plan part d'une image donnée | un nouveau lieu, une ellipse |
+
+   Après 2 plans `continue` d'affilée (réglable), la dernière image est **nettoyée** (SeedVR2, même taille) avant de repartir : sinon chaque plan est un peu plus mou que le précédent.
+5. **Plans longs** : sans durée, un plan dure 7 s (`moodix_defaults`), donc moins de raccords et moins de prises. pi H3 va de 5 à 15 s ; plus long demande plus de mémoire à la carte.
+6. **Brouillon puis final** : `quality: "draft"` pour voir toute l'histoire en quelques minutes, puis la même séquence en `final`.
+7. **Montage sans saccade** : un plan qui part de la dernière image du précédent commence par la même image ; `moodix_sequence status` donne les plans de `moodix_montage` avec `from: 0.042` (sa 2e image) pour ceux-là.
+
+Exemple de demande : « Bible : Pico, a tiny round hedgehog… ; Gaston, an old fat toad… ; monde : stylized 3D animated film look… Puis l'image de départ, puis la séquence de 5 plans du Piment en brouillon : montre-moi le plan avant de lancer. »
 
 ## 7. Testé en vrai (RTX 4070 12 Go, Moodix 0.6.509, 29/11/2026)
 
