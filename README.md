@@ -78,13 +78,14 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (20 outils)
+## 4. Ce que Claude peut faire (21 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
 | `moodix_status` | Moodix tourne ? version, modèle de chat, génération en cours, mémoire de la carte, modèles prêts |
 | `moodix_launch` | Lance Moodix (sa fenêtre habituelle) et attend qu'il réponde |
 | `moodix_models` | Modèles par action : ce qu'ils font, entrées, tailles, durées, réglages ; LoRA ; mouvements de caméra |
+| `moodix_loras` | Tes LoRA : nom court (« 90s Cyber Goth », « rétro »…), le modèle pour lequel chacun est fait, son mot déclencheur, utilisable ou pas |
 | `moodix_projects` | Liste les projets (avec leurs conversations), en crée un, choisit le **projet actuel**, en renomme un |
 | `moodix_conversations` | Les conversations d'un projet avec leurs prises ; **lit** une conversation (tes consignes, les modèles et tailles utilisés, les PRISES) ; en crée une (« Épisode 2 »), choisit la **conversation actuelle**, renomme, déplace vers un autre projet |
 | `moodix_note` | Écrit un message dans une conversation : plan de l'épisode, bible des personnages, résumé… |
@@ -119,6 +120,15 @@ Moodix range tout en **projets** (ex. « LE BOUTON ») qui contiennent des **con
 Tu retrouves aussi chaque création dans le Studio, la Pellicule et le Montage de Moodix, et tu peux la reprendre à la main.
 
 Chaque appel d'outil passe par la demande d'autorisation de Claude Code : tu vois ce qui va être lancé avant que ça parte. Pour ne plus être interrogé sur les outils qui ne font que lire, ajoute-les à tes permissions (`mcp__moodix__moodix_status`, `mcp__moodix__moodix_library`, `mcp__moodix__moodix_look`…).
+
+### Les LoRA
+
+« Montre-moi mes LoRA » → Claude affiche la liste, rangée par modèle. Ensuite tu dis simplement « avec mon LoRA rétro », « cyber goth à 0,8 », « le LoRA personnage en pied » :
+- Claude retrouve le bon fichier d'après ce nom court ;
+- il prend celui qui va avec le modèle utilisé (un LoRA H3 n'est jamais mis sur une image Krea 2) ;
+- il ajoute son mot déclencheur au prompt s'il y manque (« ldr_toon », « FBcs », « 3d render »…).
+
+Les LoRA s'appliquent aux **images Krea 2**. pi H3 et MiniMax H3 n'en prennent pas dans Moodix : le style d'une vidéo vient de son **image de départ**, faite avec Krea 2 et tes LoRA. Tes LoRA H3 deviendront utilisables une fois ajoutés au modèle dans Moodix › Paramètres › Modèles.
 
 ## 5. Comment lui parler
 
@@ -204,7 +214,8 @@ Claude ──(MCP, stdio)──> moodix-mcp ──(HTTP 127.0.0.1:8787, jeton de
 - `server.mjs` : point d'entrée, consignes données à Claude à la connexion.
 - `lib/protocol.mjs` : le protocole MCP (JSON-RPC sur stdin/stdout), sans dépendance.
 - `lib/moodix.mjs` : le client HTTP de Moodix (jeton lu sur `/api/bootstrap`, redemandé si Moodix redémarre).
-- `lib/tools.mjs` : les 20 outils (les conversations s'écrivent par `/api/history/save` avec la révision lue, comme la page) ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
+- `lib/loras.mjs` : lit l'en-tête de tes fichiers LoRA (modèle, déclencheur), jamais leurs poids.
+- `lib/tools.mjs` : les 21 outils (les conversations s'écrivent par `/api/history/save` avec la révision lue, comme la page) ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
 - `lib/sources.mjs` : « PRISE 12@last », « #ref3 », formats.
 - `lib/look.mjs` : aperçus et planches avec FFmpeg (celui du PATH, ou celui de l'environnement Python de Moodix).
 - `tests/` : tests contre un faux Moodix ; `scripts/smoke.mjs` : test contre le vrai.
