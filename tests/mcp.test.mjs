@@ -23,6 +23,13 @@ function pretendMoodix() {
     fail = false,
     staleOnce = false,
     calls = 0;
+  // The versions of MiniMax H3 (page « Modèles ») and the switches asked.
+  const minimaxVersions = [
+    { name: 'Omni', file: 'fasth3_omniref_8step.safetensors', path: 'C:/models/fasth3_omniref_8step.safetensors', recipe: 'fast' },
+    { name: 'De base', file: 'minimax_h3_fl2va.safetensors', path: 'C:/models/minimax_h3_fl2va.safetensors', recipe: 'full' },
+  ];
+  let usedVersion = minimaxVersions[0].path;
+  const switches = [];
   // Conversations as lib/history.mjs keeps them: their messages and a revision a save must name.
   const history = [];
   const projectList = [
@@ -36,6 +43,7 @@ function pretendMoodix() {
     ],
     upscale: [{ id: 'seedvr2', name: 'SeedVR2', family: 'seedvr2', direct: false, roles: { source: { count: 1, required: true } }, settings: [] }],
     create_video: [
+      { id: 'mmx', name: 'MiniMax H3 Omni', family: 'minimax_h3', direct: false, roles: { reference: { count: 3 } }, settings: [{ key: 'audio', fixed: true, default: true }] },
       { id: 'pih3', name: 'pi H3', family: 'pi_h3', direct: false, camera: true, roles: { start_image: { count: 1 } }, settings: [{ key: 'audio', fixed: true, default: true }], lengths: { seconds: [5.17], standard: 5.17 }, size: { width: 768, height: 448 }, final: { width: 1344, height: 768 } },
     ],
   };
@@ -115,6 +123,16 @@ function pretendMoodix() {
       history.find(item => item.id === body.id).title = body.title;
       return send(200, {});
     }
+    if (path === '/api/generation' && req.method === 'GET')
+      return send(200, {
+        config: {},
+        models: [{ name: 'MiniMax H3', workflows: [{ id: 'mmx', family: 'minimax_h3', versions: minimaxVersions.map(item => ({ ...item, used: item.path === usedVersion })) }] }],
+      });
+    if (path === '/api/generation/models/version') {
+      switches.push(body);
+      usedVersion = body.path;
+      return send(200, {});
+    }
     if (path === '/api/studio') return send(200, { enabled: true, tools: workflows, styles: ['ldrToonStylized3DCartoon_v1.safetensors'], presets: {} });
     if (path.startsWith('/api/project-gallery/')) return send(200, { runs: takes, nextTake: 50 });
     if (path === '/api/resources') return send(200, { resources: [{ id: 'res-3', project: 'p-anim', reference: 3, label: '#ref3', mime: 'image/png', name: 'kevin.png' }] });
@@ -181,6 +199,8 @@ function pretendMoodix() {
     staleNextSave: () => (staleOnce = true),
     history,
     projectList,
+    switches,
+    usedVersion: () => usedVersion,
     listen: () => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port))),
     close: () => new Promise(resolve => server.close(resolve)),
   };
@@ -210,7 +230,7 @@ test('la poignée de main MCP et la liste des outils', async () => {
   assert.equal(client.init.serverInfo.name, 'moodix');
   assert.match(client.init.instructions, /PRISE 12@last/);
   const { tools } = (await client.request('tools/list')).result;
-  assert.equal(tools.length, 24);
+  assert.equal(tools.length, 25);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tool.description.length > 40, tool.name);
@@ -540,4 +560,50 @@ test('moodix_sequence run : chaque plan part de la dernière image du précéden
   assert.doesNotMatch(actions[5].arguments.prompt, /Continuous shot/);
   // The plans of the edit: those that go on from a frame lose it.
   assert.match(text, /\[\{"take":"PRISE 50"\},\{"take":"PRISE 50","from":0\.042\},\{"take":"PRISE 50","from":0\.042\},\{"take":"PRISE 50"\}\]/);
+});
+
+
+test('une version de modèle pour une seule création : MiniMax « de base », puis Omni remise', async () => {
+  moodix.switches.length = 0;
+  let text = client.text(await client.call('moodix_model_version', { model: 'minimax' }));
+  assert.match(text, /● Omni/);
+  assert.match(text, /○ De base \(complète, 20 étapes/);
+  const result = await client.call('moodix_create_video', { prompt: 'Pico bites the chili.', project: 'ANIMATION', model: 'minimax_h3', version: '20 étapes', references: ['#ref3'] });
+  text = client.text(result);
+  assert.ok(!result.isError, text);
+  assert.deepEqual(moodix.switches.map(item => item.path), ['C:/models/minimax_h3_fl2va.safetensors', 'C:/models/fasth3_omniref_8step.safetensors']);
+  assert.equal(moodix.switches[0].workflowId, 'mmx');
+  assert.equal(moodix.usedVersion(), 'C:/models/fasth3_omniref_8step.safetensors');
+  assert.match(text, /Version « De base » utilisée pour cette création, puis « Omni » remise/);
+  // A version that is none is refused, with those there are.
+  const bad = await client.call('moodix_create_video', { prompt: 'x', project: 'ANIMATION', model: 'minimax_h3', version: 'ultra' });
+  assert.equal(bad.isError, true);
+  assert.match(client.text(bad), /Versions : Omni \(rapide, distillée\), De base \(complète, 20 étapes\)/);
+  // moodix_model_version use: for good.
+  moodix.switches.length = 0;
+  text = client.text(await client.call('moodix_model_version', { model: 'minimax', use: 'de base' }));
+  assert.match(text, /● De base/);
+  await client.call('moodix_model_version', { model: 'minimax', use: 'omni' });
+  assert.equal(moodix.usedVersion(), 'C:/models/fasth3_omniref_8step.safetensors');
+});
+
+
+test('moodix_create_video minimax : le prompt au format officiel, les images des sujets en références', async () => {
+  moodix.seen.length = 0;
+  const result = await client.call('moodix_create_video', {
+    project: 'ANIMATION',
+    model: 'minimax_h3',
+    minimax: {
+      subjects: [{ image: '#ref3', is: 'Pico, the tiny round baby hedgehog' }],
+      summary: 'The target video shows <Subject 1> waving.',
+      shots: [{ text: '3D CG. A static medium shot of <Subject 1> waving.' }],
+    },
+  });
+  assert.ok(!result.isError, client.text(result));
+  const action = moodix.seen.find(item => item.path === '/api/tools/action' && item.body);
+  assert.match(action.body.arguments.prompt, /^subject_definitions:\n<Subject 1> is Pico, the tiny round baby hedgehog in <Picture 1>\./);
+  assert.deepEqual(action.body.arguments.reference, [{ resource: 'res-3' }]);
+  const none = await client.call('moodix_create_video', { project: 'ANIMATION' });
+  assert.equal(none.isError, true);
+  assert.match(client.text(none), /Il faut prompt, ou minimax/);
 });

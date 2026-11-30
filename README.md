@@ -78,7 +78,7 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (24 outils)
+## 4. Ce que Claude peut faire (25 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
@@ -104,6 +104,7 @@ Redémarre Claude Desktop.
 | `moodix_cancel` | Arrêter la génération en cours |
 | `moodix_bible` | **La bible d'un projet** : la description fixe de chaque personnage (en anglais) et du monde, avec leurs images de référence. Toute création qui nomme ses personnages (`cast`) la reçoit mot pour mot |
 | `moodix_sequence` | **Enchaîner des plans sans saccade** depuis UNE image de départ : chaque plan part de la dernière image du précédent, un changement d'angle refait le même instant sous un autre angle, la dernière image est nettoyée avant qu'elle ne dérive. `plan` (rien de lancé) → `run` (en arrière-plan) → `status` (et les plans du montage tout prêts) |
+| `moodix_model_version` | Les **versions d'un modèle** (MiniMax H3 : « Omni », rapide en 8 étapes, ou « De base », complète en 20 étapes) et le choix de celle que Moodix utilise. Pour une seule vidéo, le paramètre `version` de `moodix_create_video` bascule puis remet la tienne tout seul |
 | `moodix_defaults` | Tes réglages gardés : la durée d'un plan vidéo quand aucune n'est demandée (7 s au départ) et le nombre d'enchaînements avant nettoyage |
 | `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter ; une prolongation posée après sa vidéo d'origine ne garde que sa suite |
 
@@ -179,6 +180,20 @@ Le problème des vidéos IA : chaque plan de 5 s qui repart d'une nouvelle image
 7. **Montage sans saccade** : un plan qui part de la dernière image du précédent commence par la même image ; `moodix_sequence status` donne les plans de `moodix_montage` avec `from: 0.042` (sa 2e image) pour ceux-là.
 
 Exemple de demande : « Bible : Pico, a tiny round hedgehog… ; Gaston, an old fat toad… ; monde : stylized 3D animated film look… Puis l'image de départ, puis la séquence de 5 plans du Piment en brouillon : montre-moi le plan avant de lancer. »
+
+## 6 bis. Le format officiel de MiniMax H3 (le plus gros gain de qualité)
+
+MiniMax H3 (et pi H3, qui est le même modèle) a son propre format de prompt, décrit dans ses guides officiels ([guide de base](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md), [guide des références](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md)). Moodix envoie le prompt tel quel : c'est donc au MCP de l'écrire dans ce format. Le paramètre `minimax` de `moodix_create_video` le fait tout seul : tu donnes chaque image et ce qu'elle est (`subjects`), une phrase de résumé, les plans, ce qui ne doit pas changer, les sons.
+
+Testé le 30/11/2026 sur la 4070, même scène (un hérisson croque un piment) :
+
+| Essai | Résultat | Temps (5 s) |
+| --- | --- | --- |
+| pi H3 enchaîné | action très bien suivie, mais le perso dérive de bloc en bloc | 2 min 30 |
+| LTX 2.5 + fiches | le plus net, mais c'est l'autre perso qui mange le piment | 3 min 50 |
+| MiniMax Omni, prompt libre | persos fidèles aux fiches, mais le piment se dédouble | 5 min |
+| MiniMax de base (20 étapes), prompt libre | persos fidèles, un seul piment | 9 min 50 |
+| **MiniMax Omni, format officiel** | **persos fidèles, un seul piment qui garde sa morsure** | **5 min 25** |
 
 ## 7. Testé en vrai (RTX 4070 12 Go, Moodix 0.6.509, 29/11/2026)
 

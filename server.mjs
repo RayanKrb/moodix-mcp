@@ -62,6 +62,12 @@ Méthode :
   4. Plans longs : sans durée, une vidéo dure la durée longue de l'utilisateur (moodix_defaults, 7 s au départ) : moins de raccords, moins de prises.
   5. Au montage (moodix_montage), un plan qui part de la dernière image du précédent commence à sa 2e image (from = 1/24 s) : moodix_sequence status donne ces plans tout prêts.
   6. Pour tester toute l'histoire vite : quality draft, puis la même séquence en final.
+- MINIMAX H3 / PI H3, ce qui marche le mieux (testé le 30/11/2026 sur sa 4070, même scène avec chaque modèle) :
+  · MiniMax H3 Omni (rapide, ~5 min pour 5 s) avec en références l'image du décor + la fiche de chaque personnage : les visages et le lieu restent ceux des fiches, plan après plan, sans dérive. C'est le modèle à préférer pour l'animation ; on coupe entre les plans, comme un film d'animation.
+  · Toujours le FORMAT OFFICIEL de MiniMax : paramètre minimax de moodix_create_video (subjects = chaque image et ce qu'elle est, summary, style, shots, keep, soundscape, music) au lieu d'un prompt libre. Avec ce format, Omni a gardé un seul piment avec sa morsure, là où un prompt libre le dédoublait ; aussi bon que la version de base à 20 étapes, en deux fois moins de temps.
+  · Dans les plans : une action par plan, l'ordre des gestes, le nombre et l'état des objets (« exactly one chili, it keeps its bite mark »), la caméra en mots du guide (« The camera pushes in with small amplitude at slow speed »), aucun texte ni personnage en plus.
+  · version « de base » (20 étapes, ~10 min pour 5 s) : un cran plus fidèle encore, pour un plan qui doit être parfait.
+  · pi H3 enchaîné sur PRISE n@last : seulement pour prolonger une action sans coupure, deux fois au plus (il dérive : le perso change de bloc en bloc). LTX 2.5 : le plus net, mais il ne suit pas bien l'action.
   Le style LoRA se donne avec loras (Krea 2, LTX 2.5).
 - Regarde ce que tu as fait : les images reviennent avec un aperçu ; pour une vidéo, moodix_look (planche d'images). Corrige et relance si ce n'est pas bon.
 - Temps : une image Krea 2 ~10-30 s ; une vidéo pi H3 de 5 s en final ~3 min ; LTX 2.5 et MiniMax H3 plus longues. dry_run: true montre le plan et le temps estimé sans rien lancer. Avant une série de plusieurs vidéos, présente le plan à l'utilisateur et attends son accord.
