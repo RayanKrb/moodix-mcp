@@ -1,5 +1,7 @@
 # Moodix MCP
 
+**Version 1.7.0** (03/12/2026) · historique : [CHANGELOG.md](CHANGELOG.md)
+
 Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, agrandir, interpoler, regarder le résultat, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
 
 - **Aucune dépendance npm** : Node.js 22+ suffit (celui de Moodix).
@@ -78,7 +80,7 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (25 outils)
+## 4. Ce que Claude peut faire (26 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
@@ -107,6 +109,20 @@ Redémarre Claude Desktop.
 | `moodix_model_version` | Les **versions d'un modèle** (MiniMax H3 : « Omni », rapide en 8 étapes, ou « De base », complète en 20 étapes) et le choix de celle que Moodix utilise. Pour une seule vidéo, le paramètre `version` de `moodix_create_video` bascule puis remet la tienne tout seul |
 | `moodix_defaults` | Tes réglages gardés : la durée d'un plan vidéo quand aucune n'est demandée (7 s au départ) et le nombre d'enchaînements avant nettoyage |
 | `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter ; une prolongation posée après sa vidéo d'origine ne garde que sa suite |
+| `moodix_file` | **File d'attente** : plusieurs créations (images, vidéos, sons, agrandissements…) données en une fois, faites l'une après l'autre par le MCP pendant que Claude fait autre chose. `voir` donne les PRISES faites ; `retirer`, `vider`, `pause`, `reprendre`. Une génération lancée ailleurs (Studio, chat) est attendue avant la suivante |
+
+### La file d'attente (`moodix_file`)
+
+Comme « Générer ensuite » dans le Studio, mais pour Claude : tu valides une liste (par ex. 4 plans de ta vidéo), Claude l'envoie **en une seule fois** et rend la main tout de suite. Le MCP les lance l'une après l'autre (une génération à la fois, comme Moodix), et Claude continue le montage pendant ce temps.
+
+```text
+« Mets ces 3 plans dans la file : Link tranche le monstre, Zelda de dos, le château en feu. »
+→ moodix_file action=ajouter, creations=[{outil: moodix_create_video, args: {...}, label: "Plan 1"}, …]
+« Où en est la file ? »  → moodix_file action=voir   (#1 [faite] → PRISE 1090, #2 [en cours]…)
+```
+
+- Elle vit dans le processus du MCP : elle est perdue si Claude est fermé (ce qui tourne déjà dans Moodix continue).
+- Si tu lances toi-même quelque chose dans le Studio, la file attend que ce soit fini : elle ne te vole jamais la carte.
 
 ### Projets et conversations : comme dans Moodix
 
