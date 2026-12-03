@@ -230,7 +230,7 @@ test('la poignée de main MCP et la liste des outils', async () => {
   assert.equal(client.init.serverInfo.name, 'moodix');
   assert.match(client.init.instructions, /PRISE 12@last/);
   const { tools } = (await client.request('tools/list')).result;
-  assert.equal(tools.length, 25);
+  assert.equal(tools.length, 26);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tool.description.length > 40, tool.name);
@@ -606,4 +606,28 @@ test('moodix_create_video minimax : le prompt au format officiel, les images des
   const none = await client.call('moodix_create_video', { project: 'ANIMATION' });
   assert.equal(none.isError, true);
   assert.match(client.text(none), /Il faut prompt, ou minimax/);
+});
+
+test('moodix_file : deux créations données d’un coup, faites l’une après l’autre sans attendre', async () => {
+  const before = moodix.seen.filter(item => item.path === '/api/tools/execute').length;
+  const added = await client.call('moodix_file', {
+    action: 'ajouter',
+    creations: [
+      { outil: 'moodix_create_image', args: { prompt: 'File one.', look: false }, label: 'Plan 1' },
+      { outil: 'moodix_create_image', args: { prompt: 'File two.', look: false }, label: 'Plan 2' },
+    ],
+  });
+  assert.ok(!added.isError, client.text(added));
+  assert.match(client.text(added), /Plan 1/);
+  let text = '';
+  for (let i = 0; i < 100; i++) {
+    text = client.text(await client.call('moodix_file', { action: 'voir' }));
+    if ((text.match(/\[faite\]/g) ?? []).length === 2) break;
+    await new Promise(done => setTimeout(done, 100));
+  }
+  assert.equal((text.match(/\[faite\]/g) ?? []).length, 2, text);
+  assert.match(text, /PRISE/);
+  assert.equal(moodix.seen.filter(item => item.path === '/api/tools/execute').length, before + 2);
+  const refused = await client.call('moodix_file', { action: 'ajouter', creations: [{ outil: 'moodix_cancel', args: {} }] });
+  assert.equal(refused.isError, true);
 });

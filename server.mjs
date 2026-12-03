@@ -72,6 +72,7 @@ Méthode :
 - Regarde ce que tu as fait : les images reviennent avec un aperçu ; pour une vidéo, moodix_look (planche d'images). Corrige et relance si ce n'est pas bon.
 - Temps : une image Krea 2 ~10-30 s ; une vidéo pi H3 de 5 s en final ~3 min ; LTX 2.5 et MiniMax H3 plus longues. dry_run: true montre le plan et le temps estimé sans rien lancer. Avant une série de plusieurs vidéos, présente le plan à l'utilisateur et attends son accord.
 - Si Moodix répond « Une opération GPU est déjà en cours », une génération tourne déjà (peut-être lancée par l'utilisateur) : attends-la avec moodix_job (wait: true), ne l'arrête jamais sans qu'il le demande.
+- FILE D'ATTENTE : pour enchaîner plusieurs créations sans attendre, moodix_file action=ajouter avec toute la liste (après l'accord de l'utilisateur) ; le MCP les fait l'une après l'autre et rend la main tout de suite. moodix_file voir donne les PRISES faites. Pendant ce temps, continue le reste (montage, Resolve).
 - Film final : moodix_montage assemble les prises (plans + musique + bruitages) dans la Bobine de Moodix et exporte le film.`;
 
 const appDir = moodixFolder();
