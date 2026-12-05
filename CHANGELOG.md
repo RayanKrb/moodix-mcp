@@ -1,5 +1,15 @@
 # Historique des versions — Moodix MCP
 
+## 1.8.0 — 05/12/2026
+- **`moodix_reprendre`** : refaire une prise validée (même prompt mot pour mot, seed, LoRA, taille, modèle) en ajoutant / remplaçant / retirant seulement un passage ; plusieurs essais (`copies`) ; passe par la file.
+- **`moodix_planche`** : plusieurs prises côte à côte sur une image, numéros écrits dessus, images de référence (RÉF) en premier.
+- **`moodix_storyboard`** : ajoute des prises en haut d'une étape du storyboard.json de l'appli Storyboard, liste les étapes, relit les choix (storyboard_choix.json).
+- **`moodix_recette`** : blocs de prompt validés, rappelés par `{{nom}}` dans n'importe quel prompt.
+- File d'attente : `attendre` (PRISES + planche), `planche`, `copies`, rangement automatique dans le storyboard, résultats courts (PRISE + fichier), `voir` court par défaut.
+- Un fichier de sortie de Moodix donné comme source = sa vraie prise (plus de réimport en référence) ; `moodix_look` d'un fichier dit sa prise et son prompt.
+- `moodix_job` dit clairement quand rien ne tourne et qu'il montre la dernière génération terminée.
+- 30 outils, 40 tests. Moodix lui-même n'est pas modifié.
+
 ## 1.7.0 — 03/12/2026
 - **File d'attente** `moodix_file` : plusieurs créations données en une fois, faites l'une après l'autre par le MCP pendant que Claude continue (voir, retirer, vider, pause, reprendre). Une génération lancée ailleurs est attendue avant la suivante.
 - 26 outils, 36 tests.

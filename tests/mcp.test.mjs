@@ -230,7 +230,7 @@ test('la poignée de main MCP et la liste des outils', async () => {
   assert.equal(client.init.serverInfo.name, 'moodix');
   assert.match(client.init.instructions, /PRISE 12@last/);
   const { tools } = (await client.request('tools/list')).result;
-  assert.equal(tools.length, 26);
+  assert.equal(tools.length, 30);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tool.description.length > 40, tool.name);

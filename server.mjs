@@ -73,6 +73,12 @@ Méthode :
 - Temps : une image Krea 2 ~10-30 s ; une vidéo pi H3 de 5 s en final ~3 min ; LTX 2.5 et MiniMax H3 plus longues. dry_run: true montre le plan et le temps estimé sans rien lancer. Avant une série de plusieurs vidéos, présente le plan à l'utilisateur et attends son accord.
 - Si Moodix répond « Une opération GPU est déjà en cours », une génération tourne déjà (peut-être lancée par l'utilisateur) : attends-la avec moodix_job (wait: true), ne l'arrête jamais sans qu'il le demande.
 - FILE D'ATTENTE : pour enchaîner plusieurs créations sans attendre, moodix_file action=ajouter avec toute la liste (après l'accord de l'utilisateur) ; le MCP les fait l'une après l'autre et rend la main tout de suite. moodix_file voir donne les PRISES faites. Pendant ce temps, continue le reste (montage, Resolve).
+- ATELIER (1.8.0), pour aller vite sans se répéter :
+  · Refaire une prise validée en changeant UN détail (« refais la 1024 en ajoutant les God Hand ») : moodix_reprendre depuis = le chemin du fichier (ou PRISE n), avec ajout / remplacer / retirer. Même prompt mot pour mot, même seed, mêmes LoRA, même taille ; copies = plusieurs essais. Ne jamais réécrire tout le prompt, ne jamais passer par Qwen pour ça.
+  · Un fichier de sortie de Moodix donné comme source est reconnu comme sa vraie prise (pas réimporté) : le chemin complet est la façon fiable de nommer une prise.
+  · Après une file : moodix_file action=attendre (rend les PRISES + une planche avec les numéros écrits) au lieu de surveiller les fichiers. moodix_planche compare des prises entre elles et avec les images de référence (RÉF) : la regarder AVANT de montrer quoi que ce soit, et ne montrer que ce qui tient la comparaison.
+  · Le storyboard de l’utilisateur : storyboard = { fichier, etape } sur une création de la file ou dans moodix_reprendre la range toute seule ; moodix_storyboard ajouter / voir / choix (ses clics, quand il dit « c’est trié »).
+  · Blocs validés : moodix_recette enregistre un passage de prompt validé (ou le prompt entier d’une prise) ; {{nom}} dans un prompt le recopie mot pour mot.
 - Film final : moodix_montage assemble les prises (plans + musique + bruitages) dans la Bobine de Moodix et exporte le film.`;
 
 const appDir = moodixFolder();
