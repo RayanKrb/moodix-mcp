@@ -1,6 +1,6 @@
 # Moodix MCP
 
-**Version 1.8.1** (06/12/2026) · historique : [CHANGELOG.md](CHANGELOG.md)
+**Version 1.9.0** (06/12/2026) · historique : [CHANGELOG.md](CHANGELOG.md)
 
 Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, agrandir, interpoler, regarder le résultat, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
 
@@ -80,7 +80,7 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (26 outils)
+## 4. Ce que Claude peut faire (31 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
@@ -93,13 +93,14 @@ Redémarre Claude Desktop.
 | `moodix_note` | Écrit un message dans une conversation : plan de l'épisode, bible des personnages, résumé… |
 | `moodix_library` | Les prises d'un projet (PRISE n, modèle, taille, durée, prompt, **chemin du fichier**) ; le détail d'une prise |
 | `moodix_references` | Les références `#refN` d'un projet ; importe des fichiers du PC |
-| `moodix_create_image` | Krea 2 (photo, illustration, 3D, LoRA), Qwen-Image-Edit (retouche avec des mots), MOSS Image (affiches) |
+| `moodix_create_image` | Krea 2 (photo, illustration, 3D, LoRA), Qwen-Image-Edit (retouche avec des mots), MOSS Image (affiches) ; `angle` = angle de caméra de l'image (côté, hauteur, distance), ou la même image remontrée sous un autre angle avec Qwen |
 | `moodix_create_video` | pi H3, LTX 2.5, MiniMax H3 Omni, Wan 2.2 : texte, image de début/fin, références de personnages, format, durée, brouillon/final, caméra (travelling, latéral, panoramique, zoom, épaule, suivi… ; orbite et grue refusées comme dans le Studio, pas fiables), son, LoRA |
 | `moodix_extend_video` | Prolonge une vidéo (LTX 2.5, MiniMax H3) |
 | `moodix_create_audio` | Musique avec paroles ou instrumentale (ACE-Step 1.5 XL), bruitages (MOSS-SoundEffect) |
 | `moodix_upscale` | Agrandir et affiner : SeedVR2, Real-ESRGAN image ×4, Real-ESRGAN vidéo ×2 |
 | `moodix_interpolate` | RIFE : plus fluide ou ralenti |
 | `moodix_refilm` | Changer la caméra d'une vidéo (LTX 2.5 + MoGe-2) |
+| `moodix_create_object` | Objet 3D à faire tourner (TRELLIS.2 par défaut, ou TRELLIS) d'après 1 à 4 vues du même objet |
 | `moodix_replace_character` | Remplacer une personne d'une vidéo par un personnage (Wan 2.1 SCAIL-2, s'il est installé) |
 | `moodix_look` | **Claude regarde** : l'image, ou une planche de 4 à 16 images d'une vidéo |
 | `moodix_job` | La génération en cours (lancée par Claude, par toi dans le Studio ou par le chat) ; attendre sa fin |

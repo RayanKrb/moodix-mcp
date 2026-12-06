@@ -1,5 +1,12 @@
 # Historique des versions — Moodix MCP
 
+## 1.9.0 — 06/12/2026
+- **3D : `moodix_create_object`** (« Objet 3D » du Studio) : TRELLIS.2 (défaut, quality 512 / 1024) ou TRELLIS, d'après 1 à 4 vues du même objet ; réglages detail, texture, steps, cfg ; passe aussi par la file d'attente. Un objet 3D est dit dans le résultat (pas d'aperçu : il se fait tourner dans Moodix).
+- **Angle de caméra des images** (`angle` de `moodix_create_image`, comme la boule du Studio, Moodix 0.6.521) : côté, hauteur, distance. Krea 2 / MOSS Image : l'angle de l'image créée ; Qwen-Image-Edit + source : la même image remontrée sous cet angle (« Changer la caméra » d'une image, Moodix 0.6.612).
+- Guide du MCP : la caméra dans tous les cas (vidéo, refilm, image), la 3D, MOSS Image (texte dans l'image), Wan 2.2, et que faire d'un modèle marqué ✗ (fichiers manquants).
+- Règle Qwen-Image-Edit complétée : ajouter ou DÉPLACER un personnage d'après sa référence ; toujours repartir de l'image Krea d'origine, jamais d'une image déjà sortie de Qwen.
+- Vérifié sur Moodix 0.6.850 (aperçus sans génération). 31 outils, 42 tests.
+
 ## 1.8.1 — 06/12/2026
 - **`moodix_launch` ouvre l'application Moodix (`Moodix.exe`)**, plus `Lancer-Windows.cmd` : son `--open` ouvrait aussi Moodix dans le navigateur, à côté de l'appli (deux instances). Sans Moodix.exe, il le dit au lieu de lancer la version navigateur.
 - Message « Moodix n'est pas lancé » : renvoie vers l'application.

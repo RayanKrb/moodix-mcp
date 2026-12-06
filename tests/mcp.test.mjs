@@ -38,8 +38,13 @@ function pretendMoodix() {
   ];
   const workflows = {
     create_image: [
-      { id: 'krea', name: 'Krea 2', family: 'krea2', direct: true, styled: true, roles: { source: { count: 1 } }, settings: [{ key: 'steps', fixed: true, default: 8 }, { key: 'denoise', fixed: false, default: 0.6 }] },
-      { id: 'qwen', name: 'Qwen-Image-Edit', family: 'qwen_image_edit', direct: false, roles: { source: { count: 1, required: true } }, settings: [] },
+      { id: 'krea', name: 'Krea 2', family: 'krea2', direct: true, styled: true, camera: 'angle', roles: { source: { count: 1 } }, settings: [{ key: 'steps', fixed: true, default: 8 }, { key: 'denoise', fixed: false, default: 0.6 }] },
+      { id: 'qwen', name: 'Qwen-Image-Edit', family: 'qwen_image_edit', direct: false, camera: 'turn', roles: { source: { count: 1, required: true } }, settings: [] },
+    ],
+    // (1.9.0) « Objet 3D » of the Studio, as Moodix 0.6.850 lists it.
+    create_object: [
+      { id: 'trellis', name: 'TRELLIS', family: 'trellis', direct: false, roles: { source: { count: 4, required: true } }, settings: ['detail', 'texture', 'steps', 'cfg'].map(key => ({ key, fixed: true })) },
+      { id: 'trellis2', name: 'TRELLIS.2', family: 'trellis2', direct: false, roles: { source: { count: 4, required: true } }, settings: ['quality', 'detail', 'texture', 'steps', 'cfg'].map(key => ({ key, fixed: true })) },
     ],
     upscale: [{ id: 'seedvr2', name: 'SeedVR2', family: 'seedvr2', direct: false, roles: { source: { count: 1, required: true } }, settings: [] }],
     create_video: [
@@ -230,7 +235,7 @@ test('la poignée de main MCP et la liste des outils', async () => {
   assert.equal(client.init.serverInfo.name, 'moodix');
   assert.match(client.init.instructions, /PRISE 12@last/);
   const { tools } = (await client.request('tools/list')).result;
-  assert.equal(tools.length, 30);
+  assert.equal(tools.length, 31);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tool.description.length > 40, tool.name);
@@ -291,6 +296,44 @@ test('une image : conversation « Claude (MCP) » créée dans le projet, taille
   assert.equal(content.status, 'success');
   assert.deepEqual(content.takes, [50]);
   assert.equal(content.studio, true);
+});
+
+test('angle d’une image : Krea 2 le prend pour la prise de vue, Qwen-Image-Edit pour remontrer une image', async () => {
+  moodix.seen.length = 0;
+  let result = await client.call('moodix_create_image', { prompt: 'Guts on a cliff.', angle: { view: 'front_right', height: 'low', shot: 'close' }, dry_run: true });
+  assert.ok(!result.isError, client.text(result));
+  let action = moodix.seen.find(item => item.path === '/api/tools/action' && !item.body.estimate);
+  assert.equal(action.body.arguments.workflow, 'krea');
+  assert.equal(action.body.arguments.camera, 'angle:front_right:low:close');
+  // A source and an angle: the same image shown again from that angle (Qwen-Image-Edit, `turn`).
+  moodix.seen.length = 0;
+  result = await client.call('moodix_create_image', { prompt: 'Same scene.', source: 'PRISE 49', angle: { view: 'back' }, dry_run: true });
+  assert.ok(!result.isError, client.text(result));
+  action = moodix.seen.find(item => item.path === '/api/tools/action' && !item.body.estimate);
+  assert.equal(action.body.arguments.workflow, 'qwen');
+  assert.equal(action.body.arguments.camera, 'turn:back:level:medium');
+  // Qwen-Image-Edit without its image to turn, an unknown side: refused before anything is asked of Moodix.
+  result = await client.call('moodix_create_image', { prompt: 'x', model: 'qwen', angle: { view: 'back' } });
+  assert.ok(result.isError);
+  assert.match(client.text(result), /source/);
+  result = await client.call('moodix_create_image', { prompt: 'x', angle: { view: 'dessus' } });
+  assert.ok(result.isError);
+});
+
+test('moodix_create_object : TRELLIS.2 par défaut, plusieurs vues, ses réglages', async () => {
+  moodix.seen.length = 0;
+  let result = await client.call('moodix_create_object', { sources: ['PRISE 49', 'PRISE 49@last'], quality: 1024, detail: 'fine', dry_run: true });
+  assert.ok(!result.isError, client.text(result));
+  const action = moodix.seen.find(item => item.path === '/api/tools/action' && !item.body.estimate);
+  assert.equal(action.body.name, 'create_object');
+  assert.equal(action.body.arguments.workflow, 'trellis2');
+  assert.equal(action.body.arguments.source.length, 2);
+  const revise = moodix.seen.find(item => item.path === '/api/tools/revise');
+  assert.deepEqual(revise.body.edits, { quality: 1024, detail: 'fine' });
+  // quality is TRELLIS.2's only.
+  result = await client.call('moodix_create_object', { sources: ['PRISE 49'], model: 'trellis', quality: 1024 });
+  assert.ok(result.isError);
+  assert.match(client.text(result), /TRELLIS\.2/);
 });
 
 test('une vidéo qui part de la dernière image d’une prise, avec un jeton changé entre-temps', async () => {
