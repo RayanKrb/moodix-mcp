@@ -1,5 +1,10 @@
 # Historique des versions — Moodix MCP
 
+## 1.8.1 — 06/12/2026
+- **`moodix_launch` ouvre l'application Moodix (`Moodix.exe`)**, plus `Lancer-Windows.cmd` : son `--open` ouvrait aussi Moodix dans le navigateur, à côté de l'appli (deux instances). Sans Moodix.exe, il le dit au lieu de lancer la version navigateur.
+- Message « Moodix n'est pas lancé » : renvoie vers l'application.
+- Vérifié avec Moodix 0.6.850.
+
 ## 1.8.0 — 05/12/2026
 - **`moodix_reprendre`** : refaire une prise validée (même prompt mot pour mot, seed, LoRA, taille, modèle) en ajoutant / remplaçant / retirant seulement un passage ; plusieurs essais (`copies`) ; passe par la file.
 - **`moodix_planche`** : plusieurs prises côte à côte sur une image, numéros écrits dessus, images de référence (RÉF) en premier.

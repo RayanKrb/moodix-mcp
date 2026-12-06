@@ -1,6 +1,6 @@
 # Moodix MCP
 
-**Version 1.7.0** (03/12/2026) · historique : [CHANGELOG.md](CHANGELOG.md)
+**Version 1.8.1** (06/12/2026) · historique : [CHANGELOG.md](CHANGELOG.md)
 
 Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, agrandir, interpoler, regarder le résultat, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
 
@@ -85,7 +85,7 @@ Redémarre Claude Desktop.
 | Outil | Ce qu'il fait |
 | --- | --- |
 | `moodix_status` | Moodix tourne ? version, modèle de chat, génération en cours, mémoire de la carte, modèles prêts |
-| `moodix_launch` | Lance Moodix (sa fenêtre habituelle) et attend qu'il réponde |
+| `moodix_launch` | Lance l'application Moodix (`Moodix.exe`) et attend qu'elle réponde ; jamais la version navigateur |
 | `moodix_models` | Modèles par action : ce qu'ils font, entrées, tailles, durées, réglages ; LoRA ; mouvements de caméra |
 | `moodix_loras` | Tes LoRA : nom court (« 90s Cyber Goth », « rétro »…), le modèle pour lequel chacun est fait, son mot déclencheur, utilisable ou pas |
 | `moodix_projects` | Liste les projets (avec leurs conversations), en crée un, choisit le **projet actuel**, en renomme un |
@@ -244,7 +244,7 @@ Ce test lit tout sans rien générer (état, modèles, projets, prises, planche 
 
 ## 9. Dépannage
 
-- **« Moodix n'est pas lancé »** : demande à Claude de lancer Moodix (`moodix_launch`), ou double-clique sur `Lancer-Windows.cmd`.
+- **« Moodix n'est pas lancé »** : demande à Claude de lancer Moodix (`moodix_launch`), ou ouvre l'application Moodix (`Moodix.exe`). Jamais `Lancer-Windows.cmd` : il ouvre aussi Moodix dans le navigateur, ce qui fait deux instances.
 - **« Une opération GPU est déjà en cours »** : une génération tourne (peut-être la tienne dans le Studio). Claude l'attend avec `moodix_job`.
 - **« … n'a pas tous ses fichiers »** : le modèle n'est pas téléchargé ; Moodix › Paramètres › Modèles.
 - **Le MCP n'apparaît pas dans Claude** : `claude mcp list` ; relance une nouvelle session après `claude mcp add`.
