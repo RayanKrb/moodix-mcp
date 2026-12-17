@@ -46,6 +46,10 @@ function pretendMoodix() {
       { id: 'trellis', name: 'TRELLIS', family: 'trellis', direct: false, roles: { source: { count: 4, required: true } }, settings: ['detail', 'texture', 'steps', 'cfg'].map(key => ({ key, fixed: true })) },
       { id: 'trellis2', name: 'TRELLIS.2', family: 'trellis2', direct: false, roles: { source: { count: 4, required: true } }, settings: ['quality', 'detail', 'texture', 'steps', 'cfg'].map(key => ({ key, fixed: true })) },
     ],
+    // (1.10.3) « Remplacer un personnage » of Moodix 0.7.5: who to replace, who the character is.
+    replace_character: [
+      { id: 'scail', name: 'Wan 2.1 SCAIL-2', family: 'wan_scail2', direct: false, roles: { source: { count: 1, required: true }, reference: { count: 1 } }, settings: [{ key: 'subject', fixed: false, default: 'person' }, { key: 'reference_subject', fixed: false, default: 'person' }] },
+    ],
     upscale: [{ id: 'seedvr2', name: 'SeedVR2', family: 'seedvr2', direct: false, roles: { source: { count: 1, required: true } }, settings: [] }],
     create_video: [
       { id: 'mmx', name: 'MiniMax H3 Omni', family: 'minimax_h3', direct: false, roles: { reference: { count: 3 } }, settings: [{ key: 'audio', fixed: true, default: true }] },
@@ -307,13 +311,17 @@ test('angle d’une image : Krea 2 le prend pour la prise de vue, Qwen-Image-Edi
   assert.equal(action.body.arguments.camera, 'angle:front_right:low:close');
   // A source and an angle: the same image shown again from that angle (Qwen-Image-Edit, `turn`).
   moodix.seen.length = 0;
+  // Without the user's own words, Qwen-Image-Edit is refused (his rule, 07/12/2026).
   result = await client.call('moodix_create_image', { prompt: 'Same scene.', source: 'PRISE 49', angle: { view: 'back' }, dry_run: true });
+  assert.ok(result.isError);
+  assert.match(client.text(result), /moodix_reprendre/);
+  result = await client.call('moodix_create_image', { prompt: 'Same scene.', source: 'PRISE 49', angle: { view: 'back' }, qwen_demande: 'tourne-la avec Qwen', dry_run: true });
   assert.ok(!result.isError, client.text(result));
   action = moodix.seen.find(item => item.path === '/api/tools/action' && !item.body.estimate);
   assert.equal(action.body.arguments.workflow, 'qwen');
   assert.equal(action.body.arguments.camera, 'turn:back:level:medium');
   // Qwen-Image-Edit without its image to turn, an unknown side: refused before anything is asked of Moodix.
-  result = await client.call('moodix_create_image', { prompt: 'x', model: 'qwen', angle: { view: 'back' } });
+  result = await client.call('moodix_create_image', { prompt: 'x', model: 'qwen', angle: { view: 'back' }, qwen_demande: 'avec Qwen' });
   assert.ok(result.isError);
   assert.match(client.text(result), /source/);
   result = await client.call('moodix_create_image', { prompt: 'x', angle: { view: 'dessus' } });
@@ -334,6 +342,23 @@ test('moodix_create_object : TRELLIS.2 par défaut, plusieurs vues, ses réglage
   result = await client.call('moodix_create_object', { sources: ['PRISE 49'], model: 'trellis', quality: 1024 });
   assert.ok(result.isError);
   assert.match(client.text(result), /TRELLIS\.2/);
+});
+
+test('moodix_replace_character : qui remplacer et qui dessiner (Moodix 0.7.5)', async () => {
+  moodix.seen.length = 0;
+  const result = await client.call('moodix_replace_character', {
+    source: 'PRISE 49',
+    reference: '#ref3',
+    prompt: 'The girl is replaced by the robot.',
+    subject: ' girl, umbrella ',
+    reference_subject: 'robot',
+    dry_run: true,
+  });
+  assert.ok(!result.isError, client.text(result));
+  const action = moodix.seen.find(item => item.path === '/api/tools/action' && !item.body.estimate);
+  assert.equal(action.body.name, 'replace_character');
+  assert.equal(action.body.arguments.subject, 'girl, umbrella');
+  assert.equal(action.body.arguments.reference_subject, 'robot');
 });
 
 test('une vidéo qui part de la dernière image d’une prise, avec un jeton changé entre-temps', async () => {
@@ -372,7 +397,10 @@ test('une vidéo qui part de la dernière image d’une prise, avec un jeton cha
 
 test('une référence du projet et un aperçu sans rien lancer', async () => {
   moodix.seen.length = 0;
-  const result = await client.call('moodix_create_image', { prompt: 'Kevin in a hat.', model: 'qwen', source: '#ref3', dry_run: true });
+  const refused = await client.call('moodix_create_image', { prompt: 'Kevin in a hat.', model: 'qwen', source: '#ref3', dry_run: true });
+  assert.ok(refused.isError);
+  assert.match(client.text(refused), /Qwen-Image-Edit refusé/);
+  const result = await client.call('moodix_create_image', { prompt: 'Kevin in a hat.', model: 'qwen', source: '#ref3', qwen_demande: 'fais-le avec Qwen Edit', dry_run: true });
   const text = client.text(result);
   assert.ok(!result.isError, text);
   assert.match(text, /rien n’a été lancé/);
@@ -673,4 +701,32 @@ test('moodix_file : deux créations données d’un coup, faites l’une après 
   assert.equal(moodix.seen.filter(item => item.path === '/api/tools/execute').length, before + 2);
   const refused = await client.call('moodix_file', { action: 'ajouter', creations: [{ outil: 'moodix_cancel', args: {} }] });
   assert.equal(refused.isError, true);
+});
+
+test('garde-fou : une création One Piece envoyée vers Attack on Titan est rangée dans One Piece', async () => {
+  const at = new Date().toISOString();
+  moodix.history.push(
+    { id: '11111111-1111-4111-8111-111111111111', projectId: 'p-anim', title: 'One Piece — La mort d’Ace', messages: [], revision: 1, updatedAt: at },
+    { id: '22222222-2222-4222-8222-222222222222', projectId: 'p-anim', title: 'ATTACK ON TITAN — Le mur tombe (réfs animé)', messages: [], revision: 1, updatedAt: at },
+  );
+  const result = await client.call('moodix_create_image', {
+    prompt: 'Portgas D. Ace from One Piece roars, flames around him.',
+    project: 'ANIMATION',
+    conversation: '22222222-2222-4222-8222-222222222222',
+    look: false,
+  });
+  const text = client.text(result);
+  assert.ok(!result.isError, text);
+  const action = moodix.seen.filter(item => item.path === '/api/tools/action').at(-1);
+  assert.equal(action.body.conversationId, '11111111-1111-4111-8111-111111111111');
+  assert.match(text, /Rangée dans « One Piece — La mort d’Ace »/);
+  // Sans univers nommé, la conversation demandée est gardée.
+  const plain = await client.call('moodix_create_image', {
+    prompt: 'A titan wall at dawn.',
+    project: 'ANIMATION',
+    conversation: '22222222-2222-4222-8222-222222222222',
+    look: false,
+  });
+  assert.ok(!plain.isError, client.text(plain));
+  assert.equal(moodix.seen.filter(item => item.path === '/api/tools/action').at(-1).body.conversationId, '22222222-2222-4222-8222-222222222222');
 });

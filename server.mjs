@@ -25,6 +25,9 @@ const { version } = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'))
 /** The folder of Moodix: MOODIX_DIR, else a folder beside this one whose package.json is Moodix's. */
 function moodixFolder() {
   if (process.env.MOODIX_DIR) return resolve(process.env.MOODIX_DIR);
+  // Moodix installé (0.7+) : ses données dans %LOCALAPPDATA%\Moodix, le programme à part (Programs\Moodix).
+  const installed = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Moodix') : '';
+  if (installed && existsSync(join(installed, 'moodix.sqlite'))) return installed;
   const parent = dirname(here);
   for (const name of ['Local-AI-Chat-Vision-GGUF-WebUI', ...safeList(parent)]) {
     const folder = join(parent, name);
@@ -82,8 +85,13 @@ Méthode :
   · Refaire une prise validée en changeant UN détail (« refais la 1024 en ajoutant les God Hand ») : moodix_reprendre depuis = le chemin du fichier (ou PRISE n), avec ajout / remplacer / retirer. Même prompt mot pour mot, même seed, mêmes LoRA, même taille ; copies = plusieurs essais. Ne jamais réécrire tout le prompt, ne jamais passer par Qwen pour ça.
   · Un fichier de sortie de Moodix donné comme source est reconnu comme sa vraie prise (pas réimporté) : le chemin complet est la façon fiable de nommer une prise.
   · Après une file : moodix_file action=attendre (rend les PRISES + une planche avec les numéros écrits) au lieu de surveiller les fichiers. moodix_planche compare des prises entre elles et avec les images de référence (RÉF) : la regarder AVANT de montrer quoi que ce soit, et ne montrer que ce qui tient la comparaison.
-  · Le storyboard de l’utilisateur : storyboard = { fichier, etape } sur une création de la file ou dans moodix_reprendre la range toute seule ; moodix_storyboard ajouter / voir / choix (ses clics, quand il dit « c’est trié »).
-  · QUAND utiliser Qwen-Image-Edit (règle de l’utilisateur) : SEULEMENT sur une image Krea qui lui plaît déjà, pour y AJOUTER ou DÉPLACER un personnage donné en image de référence (references = sa fiche ou une image validée de lui) ou pour CHANGER un détail précis (un geste, un objet, une blessure), en écrivant « keep everything else exactly the same ». Toujours repartir de l’image Krea d’origine : jamais retoucher une image déjà sortie de Qwen (chaque passage la déforme). Jamais pour inventer des personnages avec des mots seuls (ils sortent en figurines jouets : God Hand 1029-1031 refusées), jamais pour retoucher la DA ou le décor : pour ça, moodix_reprendre (Krea, même prompt + même seed). Sa sortie fait 768×1376 : la rendre nette avec moodix_upscale (seedvr2 ×2) seulement si l’utilisateur la garde.
+  · Le storyboard de l’utilisateur : storyboard = { fichier, etape } sur une création de la file ou dans moodix_reprendre dit où elle ira ; moodix_storyboard ajouter / voir / choix (ses clics, quand il dit « c’est trié »).
+- BON DU PREMIER COUP (1.10.0, l’utilisateur : « pourquoi on prend du temps ? les images que je kiffe, je les ai sélectionnées ») :
+  · AVANT d’écrire une image d’un projet qui a un storyboard : moodix_storyboard action=gouts. Ses images choisies, avec leur prompt entier, SONT son goût. Pars du prompt de la plus proche (moodix_reprendre depuis son fichier, ou ses phrases mot pour mot) ; ne réécris jamais un prompt de zéro.
+  · Ce qu’il garde : UN sujet, gros plan ou plan moyen, fond simple, UNE action, une seule chose forte (les yeux rouges, le sang). Un plan large = le décor sans détail de visage. Une scène compliquée = plusieurs gros plans, pas une seule image.
+  · Krea refuse ses pièges connus (membre en moins, plan large + yeux) : réécris le plan ; piege_assume seulement avec les mots de l’utilisateur.
+  · Rien ne va tout seul dans son storyboard : après moodix_file attendre, note chaque image sur 10 (grille donnée) et moodix_file action=valider ids=[…] seulement les 10/10. Les autres : une ligne pour dire pourquoi, et refaire (1 à 2 essais).
+  · QWEN-IMAGE-EDIT EST INTERDIT (règle de l’utilisateur, 07/12/2026 : « je t’avais dit de pas utiliser Qwen ») sauf s’il le demande LUI-MÊME dans son message : moodix_create_image le refuse tant que qwen_demande ne recopie pas ses mots. TOUTE retouche (ajouter, enlever, une blessure, un vêtement, un geste, le sol, les yeux) = moodix_reprendre : Krea, même prompt mot pour mot, même seed, une phrase changée, 1 à 2 essais. Si Krea ignore le changement, mets-le juste après le nom du personnage (Krea écoute surtout le début du prompt) ; s’il échoue encore, dis-le à l’utilisateur au lieu de changer d’outil.
   · Blocs validés : moodix_recette enregistre un passage de prompt validé (ou le prompt entier d’une prise) ; {{nom}} dans un prompt le recopie mot pour mot.
 - Film final : moodix_montage assemble les prises (plans + musique + bruitages) dans la Bobine de Moodix et exporte le film.`;
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addToStoryboard, choicesText, editPrompt, expandRecipes, insertInBoard, stepOf, takesOf } from '../lib/atelier.mjs';
+import { addToStoryboard, choicesText, chosenOf, editPrompt, expandRecipes, insertInBoard, kreaTraps, realFile, stepOf, takesOf, trapsText } from '../lib/atelier.mjs';
 
 const PROMPT = 'A colossal hand. On the fingertips stand the four God Hand as tiny black silhouettes. Behind it a black sun.';
 
@@ -53,5 +53,43 @@ test('le storyboard : étape par numéro ou nom, prises en haut, sans doublon', 
     assert.match(await choicesText(folder), /Étape 1, Regard : image 618, clip —/);
   } finally {
     await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('kreaTraps : les plans que Krea rate, pas ceux qu’il réussit', () => {
+  const names = prompt => kreaTraps(prompt).map(item => item.piege);
+  assert.equal(names('Extreme close-up of young Guts from Berserk screaming, his eyes glowing red.').length, 0);
+  assert.equal(names('Extreme wide shot of the Eclipse, a sea of red faces, no people.').length, 0);
+  assert.match(names('Guts kneeling, severed left arm, blood.')[0], /membre/);
+  assert.match(names('Guts missing his left arm, shirtless.')[0], /membre/);
+  assert.match(names('Extreme wide shot, Guts stands far away, his eyes glowing red.')[0], /plan large/);
+  assert.equal(names('Guts swinging a greatsword amid hundreds of Apostles, eyes glowing red.').length, 0); // la 1072 qu’il aime
+  assert.match(trapsText(kreaTraps('severed arm')), /piege_assume/);
+});
+
+test('chosenOf : l’image choisie de chaque étape, son fichier (même avec *), ce qu’il demande', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gouts-'));
+  try {
+    await writeFile(join(dir, '2026-12-04_04-26-48_krea-2_a66f.png'), 'x');
+    await writeFile(
+      join(dir, 'storyboard.json'),
+      JSON.stringify({
+        etapes: [
+          { nom: 'Regard', prises: [{ prise: '618', fichier: join(dir, '2026-12-04_04-26-48_krea-2_*.png') }] },
+          { nom: 'Charge', prises: [] },
+        ],
+      }),
+    );
+    await writeFile(
+      join(dir, 'storyboard_choix.json'),
+      JSON.stringify({ resume: [{ etape: 1, image_choisie: '618' }, { etape: 2, image_choisie: '', demande: 'a refaire', mot: 'pareil que l’étape 8' }] }),
+    );
+    const steps = await chosenOf(dir);
+    assert.equal(steps[0].fichier, join(dir, '2026-12-04_04-26-48_krea-2_a66f.png'));
+    assert.equal(steps[1].fichier, '');
+    assert.equal(steps[1].demande, 'a refaire');
+    assert.equal(realFile(join(dir, 'rien_*.png')), join(dir, 'rien_*.png'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });
