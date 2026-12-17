@@ -1,8 +1,8 @@
 # Moodix MCP
 
-**Version 1.10.3** (17/12/2026) · testé avec **Moodix 0.7.5** · historique : [CHANGELOG.md](CHANGELOG.md)
+**Version 1.11.0** (17/12/2026) · testé avec **Moodix 0.7.5** · historique : [CHANGELOG.md](CHANGELOG.md)
 
-Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, des objets 3D, agrandir, interpoler, regarder le résultat, comparer les essais, ranger les meilleurs dans ton storyboard, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
+Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, des objets 3D, agrandir, interpoler, regarder le résultat, comparer les essais, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
 
 - **Aucune dépendance npm** : Node.js 22+ suffit.
 - **Tout reste sur ton PC** : le MCP parle à Moodix sur `127.0.0.1:8787`, rien d'autre.
@@ -14,7 +14,7 @@ Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** 
 1. [Où est quoi](#1-où-est-quoi)
 2. [Installation](#2-installation)
 3. [Le brancher dans Claude](#3-le-brancher-dans-claude)
-4. [Ce que Claude peut faire (31 outils)](#4-ce-que-claude-peut-faire-31-outils)
+4. [Ce que Claude peut faire (30 outils)](#4-ce-que-claude-peut-faire-30-outils)
 5. [Tes règles, tenues par le MCP](#5-tes-règles-tenues-par-le-mcp)
 6. [Comment lui parler](#6-comment-lui-parler)
 7. [Faire un film qui se suit](#7-faire-un-film-qui-se-suit-la-méthode-de-continuité)
@@ -50,7 +50,7 @@ cd moodix-mcp
 npm test
 ```
 
-`npm test` vérifie le MCP contre un faux Moodix (46 tests, sans carte graphique, une trentaine de secondes). Rien à installer d'autre.
+`npm test` vérifie le MCP contre un faux Moodix (44 tests, sans carte graphique, une trentaine de secondes). Rien à installer d'autre.
 
 ## 3. Le brancher dans Claude
 
@@ -93,7 +93,7 @@ Redémarre Claude Desktop.
 | `MOODIX_URL` | Adresse de Moodix | `http://127.0.0.1:8787` |
 | `MOODIX_MCP_STATE` | Où le MCP retient sa conversation par projet | `state.json` ici |
 
-## 4. Ce que Claude peut faire (31 outils)
+## 4. Ce que Claude peut faire (30 outils)
 
 | Outil | Ce qu'il fait |
 | --- | --- |
@@ -124,9 +124,8 @@ Redémarre Claude Desktop.
 | `moodix_model_version` | Les **versions d'un modèle** (MiniMax H3 : « Omni », rapide en 8 étapes, ou « De base », complète en 20 étapes) et le choix de celle que Moodix utilise. Pour une seule vidéo, le paramètre `version` de `moodix_create_video` bascule puis remet la tienne tout seul |
 | `moodix_defaults` | Tes réglages gardés : la durée d'un plan vidéo quand aucune n'est demandée (7 s au départ) et le nombre d'enchaînements avant nettoyage |
 | `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter ; une prolongation posée après sa vidéo d'origine ne garde que sa suite |
-| `moodix_file` | **File d'attente** : plusieurs créations (images, vidéos, sons, agrandissements…) données en une fois, faites l'une après l'autre par le MCP pendant que Claude fait autre chose. `voir` donne les PRISES faites ; `attendre` rend les PRISES + une planche ; `valider` range les 10/10 dans ton storyboard ; `retirer`, `vider`, `pause`, `reprendre`. Une génération lancée ailleurs (Studio, chat) est attendue avant la suivante |
+| `moodix_file` | **File d'attente** : plusieurs créations (images, vidéos, sons, agrandissements…) données en une fois, faites l'une après l'autre par le MCP pendant que Claude fait autre chose. `voir` donne les PRISES faites ; `attendre` rend les PRISES + une planche ; `retirer`, `vider`, `pause`, `reprendre`. Une génération lancée ailleurs (Studio, chat) est attendue avant la suivante |
 | `moodix_planche` | **Planche de comparaison** : plusieurs prises côte à côte sur une image, numéros écrits dessus, tes images de référence (RÉF) en premier |
-| `moodix_storyboard` | Ton **storyboard** (`storyboard.json` de l'appli Storyboard) : `ajouter` des prises en haut d'une étape, `voir`, `choix` (tes clics), `gouts` (tes images choisies avec leur prompt entier, seed et LoRA : le point de départ de toute nouvelle image) |
 | `moodix_recette` | **Blocs de prompt validés** sous un nom court (une DA, un perso, un décor) ; `{{nom}}` dans n'importe quel prompt le recopie mot pour mot |
 
 ### La file d'attente (`moodix_file`)
@@ -178,8 +177,7 @@ Ces règles viennent de toi, au fil des épisodes. Elles ne dépendent pas de la
 | **Retoucher = reprendre** | `moodix_reprendre` : Krea, même prompt mot pour mot, même seed, une phrase changée, 1 à 2 essais. Si Krea ignore le changement, il va juste après le nom du personnage (Krea écoute surtout le début du prompt) |
 | **Les plans que Krea rate toujours** (un membre en moins, un plan large avec le détail des yeux) | refusés avant de prendre la carte, avec comment recadrer ; `piege_assume` (tes mots) pour passer outre |
 | **Le bon dossier à chaque fois** | une création dont le prompt nomme un univers (« One Piece ») est rangée d'office dans la conversation de cet univers, qui devient l'actuelle ; le résultat le dit (« Rangée dans … ») |
-| **Bon du premier coup** | avant une nouvelle image d'un projet avec storyboard : `moodix_storyboard action=gouts`, et on part du prompt de ton image choisie la plus proche, jamais d'un prompt réécrit de zéro |
-| **Rien ne va tout seul dans ton storyboard** | après une file, chaque image est notée sur 10 ; seules les 10/10 sont rangées (`moodix_file action=valider`) |
+| **Bon du premier coup** | on part du prompt de ton image gardée la plus proche (`moodix_reprendre` depuis son fichier), jamais d'un prompt réécrit de zéro |
 
 Ce que tu gardes, d'après tes choix : un sujet, gros plan ou plan moyen, fond simple, une action, une seule chose forte (les yeux rouges, le sang). Une scène compliquée = plusieurs gros plans.
 
@@ -197,7 +195,6 @@ Des exemples de demandes, telles quelles :
 - « Fais-moi d'abord un aperçu (dry run) avec le temps estimé, sans rien lancer. »
 - « Refais la 1024 en ajoutant les God Hand derrière lui, 2 essais. » → `moodix_reprendre`
 - « Mets les prises 1072, 1085 et 1090 côte à côte avec ma réf de Guts. » → `moodix_planche`
-- « Range les 10/10 dans l'étape 3 de mon storyboard. »
 - « Garde ce passage comme recette "eclipse-sol". » → ensuite `{{eclipse-sol}}` dans les prompts
 - « Une musique de 30 s, chiptune joyeuse 140 BPM, instrumentale. »
 - « Monte les prises 45 à 49 avec la musique PRISE 50 dessous, appelle la bobine "LE BOUTON — Épisode 1" et exporte le film. »
@@ -299,9 +296,9 @@ Claude ──(MCP, stdio)──> moodix-mcp ──(HTTP 127.0.0.1:8787, jeton de
 - `lib/protocol.mjs` : le protocole MCP (JSON-RPC sur stdin/stdout), sans dépendance.
 - `lib/moodix.mjs` : le client HTTP de Moodix (jeton lu sur `/api/bootstrap`, redemandé si Moodix redémarre).
 - `lib/loras.mjs` : lit l'en-tête de tes fichiers LoRA (modèle, déclencheur), jamais leurs poids.
-- `lib/tools.mjs` : les 31 outils et tes règles (Qwen verrouillé, pièges de Krea, garde-fou d'univers) ; les conversations s'écrivent par `/api/history/save` avec la révision lue, comme la page ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
+- `lib/tools.mjs` : les 30 outils et tes règles (Qwen verrouillé, pièges de Krea, garde-fou d'univers) ; les conversations s'écrivent par `/api/history/save` avec la révision lue, comme la page ; une création suit le même chemin que le bouton « Générer » du Studio : proposition → révision (taille, réglages) → exécution → suivi.
 - `lib/sources.mjs` : « PRISE 12@last », « #ref3 », formats.
 - `lib/continuity.mjs` : bible, séquences de plans, format officiel de MiniMax.
-- `lib/atelier.mjs` : reprendre une prise, storyboard, recettes, pièges de Krea.
+- `lib/atelier.mjs` : reprendre une prise, recettes, pièges de Krea.
 - `lib/look.mjs` : aperçus et planches avec FFmpeg (celui du PATH, ou celui de Moodix dans `engines\ffmpeg`).
 - `tests/` : tests contre un faux Moodix ; `scripts/smoke.mjs` : test contre le vrai.

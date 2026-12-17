@@ -1,5 +1,9 @@
 # Historique des versions — Moodix MCP
 
+## 1.11.0 — 17/12/2026
+- **Storyboard retiré du MCP** (l'utilisateur : « on s'en ballec ») : plus d'outil `moodix_storyboard`, plus de paramètre `storyboard` dans `moodix_file` et `moodix_reprendre`, plus d'action `valider` ni de notation sur 10 après `attendre`. Son appli Storyboard et ses fichiers ne sont pas touchés.
+- Le refus d'un piège de Krea renvoie vers `moodix_reprendre` depuis une image gardée. 30 outils, 44 tests.
+
 ## 1.10.3 — 17/12/2026
 - **Moodix 0.7.5 installé** (installeur : le programme dans `%LOCALAPPDATA%\Programs\Moodix`, les données dans `%LOCALAPPDATA%\Moodix`) : le MCP trouve tout seul le dossier des données (prises, `output`, FFmpeg dans `engines\ffmpeg`), et `moodix_launch` ouvre l'appli installée. L'ancien dossier `Local-AI-Chat-Vision-GGUF-WebUI` n'est plus utilisé.
 - **`moodix_replace_character`** : `subject` (qui remplacer dans la vidéo, « girl, umbrella ») et `reference_subject` (qui est le personnage de l'image), les « Qui remplacer » / « Qui dessiner » du Studio 0.7.5.
