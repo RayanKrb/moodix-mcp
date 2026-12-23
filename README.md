@@ -1,6 +1,6 @@
 # Moodix MCP
 
-**Version 1.11.0** (17/12/2026) · testé avec **Moodix 0.7.5** · historique : [CHANGELOG.md](CHANGELOG.md)
+**Version 1.12.0** (23/12/2026) · testé avec **Moodix 0.7.232** · historique : [CHANGELOG.md](CHANGELOG.md)
 
 Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, des objets 3D, agrandir, interpoler, regarder le résultat, comparer les essais, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
 
@@ -30,7 +30,7 @@ Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** 
 Depuis la **0.7**, Moodix s'installe avec un installeur et sépare le programme de tes données :
 
 ```
-%LOCALAPPDATA%\Programs\Moodix\     ← le programme (Moodix.exe, versions\0.7.5\…), remplacé à chaque mise à jour
+%LOCALAPPDATA%\Programs\Moodix\     ← le programme (Moodix.exe, versions\0.7.232\…), remplacé à chaque mise à jour
 %LOCALAPPDATA%\Moodix\              ← tes données : moodix.sqlite, output\ (les fichiers des prises), engines\ffmpeg…
 Desktop\MOODIX\moodix-mcp\          ← ce MCP (ton dépôt à toi)
 ```
@@ -50,7 +50,7 @@ cd moodix-mcp
 npm test
 ```
 
-`npm test` vérifie le MCP contre un faux Moodix (44 tests, sans carte graphique, une trentaine de secondes). Rien à installer d'autre.
+`npm test` vérifie le MCP contre un faux Moodix (47 tests, sans carte graphique, une trentaine de secondes). Rien à installer d'autre.
 
 ## 3. Le brancher dans Claude
 
@@ -97,7 +97,7 @@ Redémarre Claude Desktop.
 
 | Outil | Ce qu'il fait |
 | --- | --- |
-| `moodix_status` | Moodix tourne ? version, modèle de chat, génération en cours, mémoire de la carte, modèles prêts |
+| `moodix_status` | Moodix tourne ? version, modèle de chat, génération en cours, file de Moodix, mémoire de la carte, modèles prêts, nouvelle version à installer |
 | `moodix_launch` | Lance l'application Moodix (`Moodix.exe`) et attend qu'elle réponde ; jamais la version navigateur |
 | `moodix_models` | Modèles par action : ce qu'ils font, entrées, tailles, durées, réglages ; LoRA ; mouvements de caméra |
 | `moodix_loras` | Tes LoRA : nom court (« 90s Cyber Goth », « rétro »…), le modèle pour lequel chacun est fait, son mot déclencheur, utilisable ou pas |
@@ -124,7 +124,7 @@ Redémarre Claude Desktop.
 | `moodix_model_version` | Les **versions d'un modèle** (MiniMax H3 : « Omni », rapide en 8 étapes, ou « De base », complète en 20 étapes) et le choix de celle que Moodix utilise. Pour une seule vidéo, le paramètre `version` de `moodix_create_video` bascule puis remet la tienne tout seul |
 | `moodix_defaults` | Tes réglages gardés : la durée d'un plan vidéo quand aucune n'est demandée (7 s au départ) et le nombre d'enchaînements avant nettoyage |
 | `moodix_montage` | Monter un film dans la **Bobine** de Moodix (plans + musique + bruitages) et l'exporter ; une prolongation posée après sa vidéo d'origine ne garde que sa suite |
-| `moodix_file` | **File d'attente** : plusieurs créations (images, vidéos, sons, agrandissements…) données en une fois, faites l'une après l'autre par le MCP pendant que Claude fait autre chose. `voir` donne les PRISES faites ; `attendre` rend les PRISES + une planche ; `retirer`, `vider`, `pause`, `reprendre`. Une génération lancée ailleurs (Studio, chat) est attendue avant la suivante |
+| `moodix_file` | **File d'attente** : plusieurs créations (images, vidéos, sons, agrandissements…) données en une fois, faites l'une après l'autre par le MCP pendant que Claude fait autre chose. `voir` donne les PRISES faites ; `attendre` rend les PRISES + une planche ; `retirer`, `vider`, `pause`, `reprendre`. Une génération lancée ailleurs et la file de Moodix (Studio, chat) passent avant ; `voir` la montre aussi |
 | `moodix_planche` | **Planche de comparaison** : plusieurs prises côte à côte sur une image, numéros écrits dessus, tes images de référence (RÉF) en premier |
 | `moodix_recette` | **Blocs de prompt validés** sous un nom court (une DA, un perso, un décor) ; `{{nom}}` dans n'importe quel prompt le recopie mot pour mot |
 
@@ -177,6 +177,7 @@ Ces règles viennent de toi, au fil des épisodes. Elles ne dépendent pas de la
 | **Retoucher = reprendre** | `moodix_reprendre` : Krea, même prompt mot pour mot, même seed, une phrase changée, 1 à 2 essais. Si Krea ignore le changement, il va juste après le nom du personnage (Krea écoute surtout le début du prompt) |
 | **Les plans que Krea rate toujours** (un membre en moins, un plan large avec le détail des yeux) | refusés avant de prendre la carte, avec comment recadrer ; `piege_assume` (tes mots) pour passer outre |
 | **Le bon dossier à chaque fois** | une création dont le prompt nomme un univers (« One Piece ») est rangée d'office dans la conversation de cet univers, qui devient l'actuelle ; le résultat le dit (« Rangée dans … ») |
+| **Prompt mot pour mot** | sans image source, Moodix (0.7.232) réécrit un prompt Krea de moins de 140 caractères : Claude écrit plus long, et le MCP le dit quand une réécriture a lieu |
 | **Bon du premier coup** | on part du prompt de ton image gardée la plus proche (`moodix_reprendre` depuis son fichier), jamais d'un prompt réécrit de zéro |
 
 Ce que tu gardes, d'après tes choix : un sujet, gros plan ou plan moyen, fond simple, une action, une seule chose forte (les yeux rouges, le sang). Une scène compliquée = plusieurs gros plans.

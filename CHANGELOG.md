@@ -1,5 +1,13 @@
 # Historique des versions — Moodix MCP
 
+## 1.12.0 — 23/12/2026
+Pour **Moodix 0.7.232**.
+- **Prompts courts de Krea 2** : sans image source, Moodix réécrit maintenant un prompt de moins de 140 caractères, et rien dans la demande ne permet de l'empêcher. L'aperçu et le résultat le disent, et la prise montre le texte vraiment utilisé (« réécrit par Moodix »). À partir de 140 caractères, le prompt part mot pour mot.
+- **`moodix_reprendre`** repart du prompt vraiment utilisé quand Moodix l'avait réécrit, et prévient si le nouveau est trop court pour partir tel quel.
+- **File de Moodix** (celle du Studio et du Chat) : visible dans `moodix_status` et `moodix_file action=voir` ; la file de Claude attend qu'elle soit vide avant de lancer la suite.
+- **Nouvelle version de Moodix** annoncée par `moodix_status` quand l'appli en propose une.
+- Vérifié sur Moodix 0.7.232 (état, file, aperçus image et reprise ; sans génération). 47 tests.
+
 ## 1.11.0 — 17/12/2026
 - **Storyboard retiré du MCP** (l'utilisateur : « on s'en ballec ») : plus d'outil `moodix_storyboard`, plus de paramètre `storyboard` dans `moodix_file` et `moodix_reprendre`, plus d'action `valider` ni de notation sur 10 après `attendre`. Son appli Storyboard et ses fichiers ne sont pas touchés.
 - Le refus d'un piège de Krea renvoie vers `moodix_reprendre` depuis une image gardée. 30 outils, 44 tests.

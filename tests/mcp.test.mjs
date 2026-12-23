@@ -68,6 +68,9 @@ function pretendMoodix() {
       outputs: [{ take: 49, source: { filename: 'clip.mp4', subfolder: 'video', type: 'output' } }],
     },
   ];
+  let file = { pause: false, max: 20, elements: [] },
+    update = { available: false },
+    expanded = '';
   const server = http.createServer(async (req, res) => {
     const parts = [];
     for await (const chunk of req) parts.push(chunk);
@@ -145,6 +148,8 @@ function pretendMoodix() {
     if (path === '/api/studio') return send(200, { enabled: true, tools: workflows, styles: ['ldrToonStylized3DCartoon_v1.safetensors'], presets: {} });
     if (path.startsWith('/api/project-gallery/')) return send(200, { runs: takes, nextTake: 50 });
     if (path === '/api/resources') return send(200, { resources: [{ id: 'res-3', project: 'p-anim', reference: 3, label: '#ref3', mime: 'image/png', name: 'kevin.png' }] });
+    if (path === '/api/file' && req.method === 'GET') return send(200, file);
+    if (path === '/api/updates') return send(200, update);
     if (path === '/api/studio/release') return send(200, { released: false });
     if (path === '/api/tools/action') {
       if (busy) return send(409, { error: 'Une opération GPU est déjà en cours.' });
@@ -160,7 +165,7 @@ function pretendMoodix() {
         workflowName: video ? 'pi H3' : 'Krea 2',
         ...(video ? { mediaType: 'video' } : {}),
         notes: video ? ['Durée : 5 s → 5,17 s, la plus proche que pi H3 permet.'] : [],
-        plan: { parameters: video ? { width: 768, height: 1344, frames: 124, fps: 24, stage: 'final' } : { width: body.arguments.width, height: body.arguments.height } },
+        plan: { parameters: video ? { width: 768, height: 1344, frames: 124, fps: 24, stage: 'final' } : { width: body.arguments.width, height: body.arguments.height, expandPrompt: String(body.arguments.prompt ?? '').trim().length < 140 } },
       });
     }
     // A revision gives the whole proposal again, under a new token (ToolRuntime.revise).
@@ -191,7 +196,7 @@ function pretendMoodix() {
           mediaType: job.video ? 'video' : 'image',
           workflowName: job.video ? 'pi H3' : 'Krea 2',
           prompt: 'made',
-          parameters: { width: 768, height: 1344, seed: 42, ...(job.video ? { frames: 124, fps: 24 } : {}) },
+          parameters: { width: 768, height: 1344, seed: 42, ...(expanded ? { expanded_prompt: expanded } : {}), ...(job.video ? { frames: 124, fps: 24 } : {}) },
           outputs: [{ take: 50, source: { filename: job.video ? 'new.mp4' : 'new.png', subfolder: job.video ? 'video' : 'image' } }],
         },
       });
@@ -205,6 +210,10 @@ function pretendMoodix() {
     rotateToken: () => (token = tokens[1]),
     setBusy: value => (busy = value),
     setFail: value => (fail = value),
+    setFile: value => (file = value),
+    setUpdate: value => (update = value),
+    setExpanded: value => (expanded = value),
+    takes,
     staleNextSave: () => (staleOnce = true),
     history,
     projectList,
@@ -729,4 +738,59 @@ test('garde-fou : une création One Piece envoyée vers Attack on Titan est rang
   });
   assert.ok(!plain.isError, client.text(plain));
   assert.equal(moodix.seen.filter(item => item.path === '/api/tools/action').at(-1).body.conversationId, '22222222-2222-4222-8222-222222222222');
+});
+
+test('0.7.232 : un prompt court réécrit par Moodix est dit, un long ne l’est pas', async () => {
+  const say = async (prompt, more = {}) => client.text(await client.call('moodix_create_image', { prompt, project: 'ANIMATION', ...more }));
+  assert.match(await say('A red mug.', { dry_run: true }), /Prompt court.*réécrire/);
+  assert.doesNotMatch(await say('A red ceramic mug on a wooden table. '.repeat(5), { dry_run: true }), /Prompt court/);
+  moodix.setExpanded('A detailed red ceramic mug.');
+  try {
+    assert.match(await say('A red mug.'), /réécrit par Moodix : A detailed red ceramic mug\./);
+  } finally {
+    moodix.setExpanded('');
+  }
+});
+
+test('0.7.232 : une reprise part du prompt vraiment utilisé', async () => {
+  const before = { width: 768, height: 1344, seed: 7 };
+  const run = {
+    ...moodix.takes[0], id: '99999999-9999-4999-8999-999999999999', mediaType: 'image', workflowName: 'Krea 2', prompt: 'A hill.', parameters: before,
+    outputs: [{ take: 48, source: { filename: 'hill.png', subfolder: 'image', type: 'output' } }],
+  };
+  moodix.takes.push(run);
+  const take = 48;
+  const again = async () => client.text(await client.call('moodix_reprendre', { depuis: `PRISE ${take}`, ajout: 'Rain.', project: 'ANIMATION', dry_run: true }));
+  try {
+    run.parameters = { ...before, expanded_prompt: 'Long words of Moodix. '.repeat(10).trim() };
+    const text = await again();
+    assert.match(text, /Nouveau prompt : Long words of Moodix/);
+    assert.doesNotMatch(text, /Attention : ce prompt/);
+    run.parameters = before;
+    assert.match(await again(), /Attention : ce prompt fait moins de 140/);
+  } finally {
+    moodix.takes.splice(moodix.takes.indexOf(run), 1);
+  }
+});
+
+test('0.7.232 : la file de Moodix et une nouvelle version se voient, la file de Claude attend', async () => {
+  moodix.setFile({ pause: false, max: 20, elements: [{ id: 'f1', etat: 'attend', workflowName: 'pi H3', prompt: 'A fox runs.' }] });
+  moodix.setUpdate({ available: true, version: '0.7.300' });
+  try {
+    const status = client.text(await client.call('moodix_status', {}));
+    assert.match(status, /Nouvelle version de Moodix : 0\.7\.300/);
+    assert.match(status, /\[en attente\] pi H3 : A fox runs\./);
+    const before = moodix.seen.length;
+    await client.call('moodix_file', { action: 'ajouter', creations: [{ outil: 'moodix_create_image', args: { prompt: 'A hill.', project: 'ANIMATION' }, label: 'colline' }] });
+    await new Promise(done => setTimeout(done, 400));
+    const seen = client.text(await client.call('moodix_file', { action: 'voir' }));
+    assert.match(seen, /colline.*attend la file de Moodix/);
+    assert.match(seen, /File de Moodix \(Studio, Chat\) : 1/);
+    assert.ok(!moodix.seen.slice(before).some(item => item.path === '/api/tools/action'));
+    const id = Number(seen.match(/#(\d+) \[en cours\] colline/)[1]);
+    await client.call('moodix_file', { action: 'retirer', id });
+  } finally {
+    moodix.setFile({ pause: false, max: 20, elements: [] });
+    moodix.setUpdate({ available: false });
+  }
 });
