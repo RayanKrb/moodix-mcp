@@ -1,6 +1,6 @@
 # Moodix MCP
 
-**Version 1.12.0** (23/12/2026) · testé avec **Moodix 0.7.232** · historique : [CHANGELOG.md](CHANGELOG.md)
+**Version 1.13.0** (24/12/2026) · testé avec **Moodix 0.7.288** · historique : [CHANGELOG.md](CHANGELOG.md)
 
 Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** : créer et retoucher des images, faire des vidéos avec le son, les prolonger, changer la caméra, faire de la musique et des bruitages, des objets 3D, agrandir, interpoler, regarder le résultat, comparer les essais, puis monter le film. Tu parles à Claude, Claude pilote Moodix sur ton PC.
 
@@ -30,7 +30,7 @@ Un serveur **MCP** qui donne à Claude toutes les mains du Studio de **Moodix** 
 Depuis la **0.7**, Moodix s'installe avec un installeur et sépare le programme de tes données :
 
 ```
-%LOCALAPPDATA%\Programs\Moodix\     ← le programme (Moodix.exe, versions\0.7.232\…), remplacé à chaque mise à jour
+%LOCALAPPDATA%\Programs\Moodix\     ← le programme (Moodix.exe, versions\0.7.288\…), remplacé à chaque mise à jour
 %LOCALAPPDATA%\Moodix\              ← tes données : moodix.sqlite, output\ (les fichiers des prises), engines\ffmpeg…
 Desktop\MOODIX\moodix-mcp\          ← ce MCP (ton dépôt à toi)
 ```
@@ -50,7 +50,7 @@ cd moodix-mcp
 npm test
 ```
 
-`npm test` vérifie le MCP contre un faux Moodix (47 tests, sans carte graphique, une trentaine de secondes). Rien à installer d'autre.
+`npm test` vérifie le MCP contre un faux Moodix (49 tests, sans carte graphique, une trentaine de secondes). Rien à installer d'autre.
 
 ## 3. Le brancher dans Claude
 

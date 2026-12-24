@@ -1,5 +1,12 @@
 # Historique des versions — Moodix MCP
 
+## 1.13.0 — 24/12/2026
+Pour **Moodix 0.7.288**.
+- **Maquettes HTML** : `moodix_conversations action=read` liste celles que Moodix AI a montrées dans la conversation (dernière version de chacune, taille, fichier).
+- **Création arrêtée** : l'arrêt dit où elle en était (« arrêtée à 42 % »).
+- Modèles, réglages, règle des prompts courts (140 caractères) et file de Moodix : comparés à la 0.7.232, inchangés pour le MCP.
+- Vérifié sur Moodix 0.7.288 (état, file, conversations, aperçus ; sans génération). 49 tests.
+
 ## 1.12.0 — 23/12/2026
 Pour **Moodix 0.7.232**.
 - **Prompts courts de Krea 2** : sans image source, Moodix réécrit maintenant un prompt de moins de 140 caractères, et rien dans la demande ne permet de l'empêcher. L'aperçu et le résultat le disent, et la prise montre le texte vraiment utilisé (« réécrit par Moodix »). À partir de 140 caractères, le prompt part mot pour mot.

@@ -70,7 +70,9 @@ function pretendMoodix() {
   ];
   let file = { pause: false, max: 20, elements: [] },
     update = { available: false },
-    expanded = '';
+    expanded = '',
+    mockups = null,
+    stopped = false;
   const server = http.createServer(async (req, res) => {
     const parts = [];
     for await (const chunk of req) parts.push(chunk);
@@ -149,6 +151,7 @@ function pretendMoodix() {
     if (path.startsWith('/api/project-gallery/')) return send(200, { runs: takes, nextTake: 50 });
     if (path === '/api/resources') return send(200, { resources: [{ id: 'res-3', project: 'p-anim', reference: 3, label: '#ref3', mime: 'image/png', name: 'kevin.png' }] });
     if (path === '/api/file' && req.method === 'GET') return send(200, file);
+    if (path.startsWith('/api/apercus/')) return mockups ? send(200, { versions: mockups }) : send(404, { error: 'Route introuvable.' });
     if (path === '/api/updates') return send(200, update);
     if (path === '/api/studio/release') return send(200, { released: false });
     if (path === '/api/tools/action') {
@@ -183,6 +186,7 @@ function pretendMoodix() {
       const where = { conversationId: job.conversationId, callId: job.callId };
       if (jobPolls < 2) return send(200, { id: job.id, state: 'generating', progress: 'Génération · 1/4', fraction: 0.4, ...where });
       job.running = false;
+      if (stopped) return send(200, { id: job.id, state: 'cancelled', part: 0.42, ...where });
       if (fail) return send(200, { id: job.id, state: 'error', error: 'Mémoire vidéo insuffisante.', ...where });
       return send(200, {
         id: job.id,
@@ -211,6 +215,8 @@ function pretendMoodix() {
     setBusy: value => (busy = value),
     setFail: value => (fail = value),
     setFile: value => (file = value),
+    setMockups: value => (mockups = value),
+    setStopped: value => (stopped = value),
     setUpdate: value => (update = value),
     setExpanded: value => (expanded = value),
     takes,
@@ -792,5 +798,35 @@ test('0.7.232 : la file de Moodix et une nouvelle version se voient, la file de 
   } finally {
     moodix.setFile({ pause: false, max: 20, elements: [] });
     moodix.setUpdate({ available: false });
+  }
+});
+
+test('0.7.288 : une création arrêtée dit où elle en était', async () => {
+  moodix.setStopped(true);
+  try {
+    const result = await client.call('moodix_create_image', { prompt: 'A hill.', project: 'ANIMATION' });
+    assert.ok(result.isError);
+    assert.match(client.text(result), /Génération arrêtée à 42 %\./);
+    assert.match(client.text(await client.call('moodix_job', {})), /arrêtée à 42 %/);
+  } finally {
+    moodix.setStopped(false);
+  }
+});
+
+test('0.7.288 : lire une conversation montre ses maquettes HTML, et marche sans elles', async () => {
+  const read = async () => {
+    const result = await client.call('moodix_conversations', { action: 'read', project: 'ANIMATION', conversation: moodix.history.find(item => item.projectId === 'p-anim').id });
+    assert.ok(!result.isError, client.text(result));
+    return client.text(result);
+  };
+  assert.doesNotMatch(await read(), /Maquettes HTML/);
+  const page = { nom: 'site.html', chemin: 'C:\\\\site.html', largeur: 1280, hauteur: 800 };
+  moodix.setMockups([{ ...page, numero: 1, version: 1, actuelle: false }, { ...page, numero: 2, version: 2, actuelle: true }]);
+  try {
+    const text = await read();
+    assert.match(text, /site\.html · version 2 · 1280×800/);
+    assert.doesNotMatch(text, /version 1 /);
+  } finally {
+    moodix.setMockups(null);
   }
 });
